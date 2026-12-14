@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>VANTIQ Bank | Owner Administration</title>
+  <title>VANTIQ Bank | Owner Dashboard</title>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -25,7 +25,8 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 15px;
+      flex-wrap: wrap;
+      gap: 12px;
     }
 
     .brand {
@@ -172,21 +173,13 @@
       cursor: pointer;
     }
 
-    .hidden { display: none; }
+    .hidden { display: none !important; }
 
     .status {
-      font-size: 13px;
       color: #718096;
+      font-size: 14px;
       margin-bottom: 15px;
-    }
-
-    .notice {
-      background: #fff8e8;
-      padding: 13px;
-      border-radius: 8px;
-      font-size: 13px;
-      color: #75551d;
-      margin-bottom: 18px;
+      overflow-wrap: anywhere;
     }
 
     #admin-login {
@@ -218,14 +211,18 @@
 
     @media(max-width: 750px) {
       .layout { display: block; }
+
       .sidebar {
         width: 100%;
         display: flex;
         overflow-x: auto;
         padding: 10px;
       }
+
       .sidebar p { display: none; }
+
       .nav-button { min-width: max-content; }
+
       main { padding: 18px; }
     }
   </style>
@@ -241,18 +238,38 @@
   <form id="admin-login">
     <h2>Owner sign in</h2>
     <p class="muted">Sign in with your authorised owner account.</p>
-    <input id="email" type="email" value="vantiqbnk@outlook.com" required>
-    <input id="password" type="password" placeholder="Password" required>
-    <button id="login-button" type="submit">Sign in securely</button>
+
+    <input
+      id="email"
+      type="email"
+      value="vantiqbnk@outlook.com"
+      autocomplete="username"
+      required
+    >
+
+    <input
+      id="password"
+      type="password"
+      placeholder="Password"
+      autocomplete="current-password"
+      required
+    >
+
+    <button id="login-button" type="submit">
+      Sign in securely
+    </button>
+
     <p id="admin-message" class="status" aria-live="polite"></p>
   </form>
 
   <div id="admin-panel" class="hidden">
+
     <div class="layout">
 
       <aside class="sidebar">
         <div>
           <p>MAIN MENU</p>
+
           <button class="nav-button active" data-section="overview">Overview</button>
           <button class="nav-button" data-section="customers">Customers</button>
           <button class="nav-button" data-section="deposits">Deposit requests</button>
@@ -263,28 +280,52 @@
       </aside>
 
       <main>
+
         <div class="welcome">
           <div>
             <h1 id="page-title">Overview</h1>
             <p class="muted">Welcome, VANTIQ Owner</p>
             <p class="muted" id="admin-account"></p>
           </div>
-          <button id="logout-button" class="logout">Sign out</button>
+
+          <button id="logout-button" class="logout">
+            Sign out
+          </button>
         </div>
 
-        <p id="dashboard-message" class="status" aria-live="polite">Loading records...</p>
+        <p id="dashboard-message" class="status" aria-live="polite">
+          Connecting to database...
+        </p>
 
         <div id="overview" class="page-section">
-          <div class="notice">
-            Request approvals update database statuses only. They do not transfer funds or execute banking transactions.
-          </div>
 
           <div class="cards">
-            <div class="card"><p>Customer records</p><h2 id="customer-count">—</h2></div>
-            <div class="card"><p>Deposit requests</p><h2 id="deposit-count">—</h2></div>
-            <div class="card"><p>Withdrawal requests</p><h2 id="withdrawal-count">—</h2></div>
-            <div class="card"><p>Transfer requests</p><h2 id="transfer-count">—</h2></div>
-            <div class="card"><p>Open support messages</p><h2 id="support-count">—</h2></div>
+
+            <div class="card">
+              <p>Customer records</p>
+              <h2 id="customer-count">—</h2>
+            </div>
+
+            <div class="card">
+              <p>Deposit requests</p>
+              <h2 id="deposit-count">—</h2>
+            </div>
+
+            <div class="card">
+              <p>Withdrawal requests</p>
+              <h2 id="withdrawal-count">—</h2>
+            </div>
+
+            <div class="card">
+              <p>Transfer requests</p>
+              <h2 id="transfer-count">—</h2>
+            </div>
+
+            <div class="card">
+              <p>Open support messages</p>
+              <h2 id="support-count">—</h2>
+            </div>
+
           </div>
         </div>
 
@@ -328,5 +369,6 @@
   </div>
 
   <script src="admin.js"></script>
+
 </body>
 </html>
