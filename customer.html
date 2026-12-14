@@ -20,12 +20,14 @@
     }
 
     * { box-sizing: border-box; }
+
     body {
       margin: 0;
       background: #f2f5fa;
       color: var(--text);
       font-family: Arial, Helvetica, sans-serif;
     }
+
     button, input, select, textarea { font: inherit; }
     button { cursor: pointer; }
     .hidden { display: none !important; }
@@ -37,6 +39,7 @@
       padding: 24px;
       background: linear-gradient(135deg, #071b3b, #145bb9);
     }
+
     .login-card {
       width: 100%;
       max-width: 420px;
@@ -45,12 +48,26 @@
       padding: 32px;
       box-shadow: 0 20px 60px #001b4433;
     }
-    .brand { font-size: 25px; font-weight: 800; letter-spacing: 2px; color: var(--navy); }
+
+    .brand {
+      font-size: 25px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      color: var(--navy);
+    }
+
     .brand span { color: var(--blue); }
     .login-card h1 { margin: 25px 0 8px; font-size: 25px; }
     .muted { color: var(--muted); line-height: 1.5; }
     .field { margin: 16px 0; }
-    .field label { display: block; font-weight: 700; font-size: 13px; margin-bottom: 7px; }
+
+    .field label {
+      display: block;
+      font-weight: 700;
+      font-size: 13px;
+      margin-bottom: 7px;
+    }
+
     .field input, .field select, .field textarea {
       width: 100%;
       padding: 13px 14px;
@@ -59,18 +76,22 @@
       background: white;
       outline: none;
     }
+
     .field input:focus, .field select:focus, .field textarea:focus {
       border-color: var(--blue);
       box-shadow: 0 0 0 3px #1256b918;
     }
+
     .primary-btn, .secondary-btn, .danger-btn {
       border: 0;
       border-radius: 10px;
       padding: 12px 17px;
       font-weight: 700;
     }
+
     .primary-btn { background: var(--blue); color: white; }
     .primary-btn:hover { background: #0d4699; }
+    .primary-btn:disabled { opacity: .6; cursor: not-allowed; }
     .secondary-btn { background: #eaf1fc; color: var(--navy); }
     .danger-btn { background: #fff0f0; color: var(--red); }
     .full { width: 100%; }
@@ -90,9 +111,16 @@
       z-index: 20;
       box-shadow: 0 4px 15px #00142e30;
     }
-    .topbar-left, .topbar-right { display: flex; align-items: center; gap: 12px; }
+
+    .topbar-left, .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
     .topbar .brand { color: white; font-size: 21px; }
     .topbar .brand span { color: var(--gold); }
+
     .top-btn {
       border: 1px solid #ffffff45;
       background: #ffffff12;
@@ -101,6 +129,7 @@
       padding: 10px 13px;
       font-weight: 700;
     }
+
     .top-btn:hover { background: #ffffff25; }
     .menu-toggle { font-size: 21px; min-width: 44px; }
 
@@ -116,6 +145,7 @@
       padding: 9px;
       z-index: 30;
     }
+
     .menu-panel button {
       width: 100%;
       text-align: left;
@@ -126,10 +156,20 @@
       color: var(--text);
       font-weight: 600;
     }
-    .menu-panel button:hover { background: var(--light-blue); color: var(--blue); }
+
+    .menu-panel button:hover {
+      background: var(--light-blue);
+      color: var(--blue);
+    }
+
     .menu-panel .menu-logout { color: var(--red); }
 
-    .page { max-width: 1180px; margin: auto; padding: 25px 20px 55px; }
+    .page {
+      max-width: 1180px;
+      margin: auto;
+      padding: 25px 20px 55px;
+    }
+
     .welcome {
       display: flex;
       justify-content: space-between;
@@ -138,7 +178,13 @@
       gap: 12px;
       margin: 8px 0 23px;
     }
-    .welcome h1 { font-size: 27px; margin: 0 0 7px; color: var(--navy); }
+
+    .welcome h1 {
+      font-size: 27px;
+      margin: 0 0 7px;
+      color: var(--navy);
+    }
+
     .welcome p { margin: 0; color: var(--muted); }
     .date-time { text-align: right; color: var(--muted); font-size: 13px; line-height: 1.8; }
 
@@ -153,6 +199,7 @@
       box-shadow: 0 17px 35px #0b397333;
       margin-bottom: 24px;
     }
+
     .balance-card::before, .balance-card::after {
       content: "";
       position: absolute;
@@ -163,10 +210,18 @@
       right: -80px;
       top: -115px;
     }
-    .balance-card::after { width: 190px; height: 190px; right: 40px; top: 100px; }
+
+    .balance-card::after {
+      width: 190px;
+      height: 190px;
+      right: 40px;
+      top: 100px;
+    }
+
     .balance-content { position: relative; z-index: 1; }
     .card-top { display: flex; justify-content: space-between; align-items: center; }
     .card-label { color: #d4e4ff; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; }
+
     .card-chip {
       width: 42px;
       height: 31px;
@@ -175,17 +230,29 @@
       border: 1px solid #fff7d2;
       position: relative;
     }
+
     .card-chip::before {
       content: "";
       position: absolute;
-      left: 13px; right: 13px; top: 0; bottom: 0;
+      left: 13px;
+      right: 13px;
+      top: 0;
+      bottom: 0;
       border-left: 1px solid #94733c;
       border-right: 1px solid #94733c;
     }
-    .balance-amount { font-size: clamp(30px, 5vw, 43px); font-weight: 800; margin: 18px 0 6px; letter-spacing: .5px; }
+
+    .balance-amount {
+      font-size: clamp(30px, 5vw, 43px);
+      font-weight: 800;
+      margin: 18px 0 6px;
+      letter-spacing: .5px;
+    }
+
     .card-number { color: #d5e4fa; letter-spacing: 3px; font-size: 13px; margin-top: 15px; }
     .card-bottom { display: flex; justify-content: space-between; align-items: end; gap: 12px; }
     .card-updated { font-size: 12px; color: #d5e4fa; margin-top: 8px; }
+
     .refresh-btn {
       background: #ffffff20;
       border: 1px solid #ffffff50;
@@ -201,6 +268,7 @@
       gap: 12px;
       margin: 20px 0 28px;
     }
+
     .quick-actions button {
       background: white;
       border: 1px solid var(--border);
@@ -210,7 +278,12 @@
       font-weight: 700;
       box-shadow: 0 4px 14px #102c5010;
     }
-    .quick-actions button:hover { border-color: #9bbce9; background: #f8fbff; }
+
+    .quick-actions button:hover {
+      border-color: #9bbce9;
+      background: #f8fbff;
+    }
+
     .quick-icon { display: block; font-size: 22px; margin-bottom: 7px; }
 
     .section {
@@ -221,11 +294,13 @@
       margin: 18px 0;
       box-shadow: 0 5px 18px #102c5009;
     }
+
     .section h2 { margin: 0 0 6px; color: var(--navy); font-size: 20px; }
     .section-intro { color: var(--muted); font-size: 14px; margin: 0 0 18px; }
     .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 15px; }
     .form-grid .wide { grid-column: 1 / -1; }
     .section-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+
     .status {
       display: inline-block;
       border-radius: 20px;
@@ -235,11 +310,20 @@
       background: #fff4d8;
       color: #94620b;
     }
+
     .status.completed, .status.approved { background: #e5f7ee; color: #147348; }
     .status.rejected { background: #ffebeb; color: #b32d38; }
+
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; min-width: 580px; }
-    th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--border); font-size: 13px; }
+
+    th, td {
+      text-align: left;
+      padding: 12px 10px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+
     th { color: var(--muted); background: #f8faff; }
     .empty { padding: 20px 0; color: var(--muted); font-size: 14px; }
     .profile-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; }
@@ -290,9 +374,11 @@
         <button type="button" class="top-btn" id="back-button">← Back</button>
         <div class="brand">VANTIQ <span>BANK</span></div>
       </div>
+
       <div class="topbar-right">
         <button type="button" class="top-btn menu-toggle" id="menu-toggle" aria-label="Open navigation menu" aria-expanded="false">☰</button>
       </div>
+
       <nav id="menu-panel" class="menu-panel hidden" aria-label="Dashboard navigation">
         <button type="button" data-section="home">⌂ Home</button>
         <button type="button" data-section="profile">♙ My Profile</button>
@@ -308,6 +394,7 @@
     </header>
 
     <main class="page">
+
       <section id="home-section" class="dashboard-section">
         <div class="welcome">
           <div>
@@ -368,12 +455,14 @@
       <section id="deposit-section" class="section dashboard-section hidden">
         <h2>Deposit Request</h2>
         <p class="section-intro">Submit a deposit request for review. Your balance is updated only after the deposit is verified.</p>
+
         <form id="deposit-form">
           <div class="form-grid">
             <div class="field">
               <label for="deposit-amount">Amount</label>
               <input id="deposit-amount" type="number" min="0.00000001" step="any" required>
             </div>
+
             <div class="field">
               <label for="deposit-currency">Currency</label>
               <select id="deposit-currency" required>
@@ -382,38 +471,118 @@
                 <option value="USD">USD</option>
               </select>
             </div>
+
             <div class="field wide">
               <label for="deposit-reference">Payment reference / transaction ID</label>
               <input id="deposit-reference" type="text" maxlength="180" required>
             </div>
           </div>
+
           <button class="primary-btn" type="submit">Submit Deposit Request</button>
           <p id="deposit-message" class="message" role="status"></p>
         </form>
       </section>
 
+      <!-- BANK WITHDRAWAL FORM -->
       <section id="withdrawal-section" class="section dashboard-section hidden">
-        <h2>Withdrawal Request</h2>
-        <p class="section-intro">Submit a withdrawal request. This form records a request and does not send funds automatically.</p>
+        <h2>Bank Withdrawal</h2>
+        <p class="section-intro">
+          Enter the bank account where you want to receive your withdrawal.
+          Your request reserves the funds. Payment is not sent automatically.
+        </p>
+
         <form id="withdrawal-form">
           <div class="form-grid">
+
             <div class="field">
-              <label for="withdrawal-amount">Amount</label>
-              <input id="withdrawal-amount" type="number" min="0.00000001" step="any" required>
+              <label for="withdrawal-bank-name">Bank name</label>
+              <input
+                id="withdrawal-bank-name"
+                type="text"
+                maxlength="150"
+                required
+                placeholder="Enter bank name"
+                autocomplete="off"
+              >
             </div>
+
+            <div class="field">
+              <label for="withdrawal-bank-country">Bank country</label>
+              <input
+                id="withdrawal-bank-country"
+                type="text"
+                maxlength="100"
+                required
+                placeholder="Enter country"
+                autocomplete="country-name"
+              >
+            </div>
+
+            <div class="field">
+              <label for="withdrawal-account-holder">Account holder's full name</label>
+              <input
+                id="withdrawal-account-holder"
+                type="text"
+                maxlength="150"
+                required
+                autocomplete="name"
+              >
+            </div>
+
+            <div class="field">
+              <label for="withdrawal-account-number">Account number or IBAN</label>
+              <input
+                id="withdrawal-account-number"
+                type="text"
+                maxlength="60"
+                required
+                autocomplete="off"
+              >
+            </div>
+
+            <div class="field">
+              <label for="withdrawal-routing-number">BSB / Routing number / Sort code</label>
+              <input
+                id="withdrawal-routing-number"
+                type="text"
+                maxlength="30"
+                placeholder="If applicable"
+                autocomplete="off"
+              >
+            </div>
+
+            <div class="field">
+              <label for="withdrawal-swift">SWIFT / BIC code</label>
+              <input
+                id="withdrawal-swift"
+                type="text"
+                maxlength="20"
+                placeholder="If applicable"
+                autocomplete="off"
+              >
+            </div>
+
+            <div class="field">
+              <label for="withdrawal-amount">Withdrawal amount</label>
+              <input
+                id="withdrawal-amount"
+                type="number"
+                min="0.00000001"
+                step="any"
+                required
+              >
+            </div>
+
             <div class="field">
               <label for="withdrawal-currency">Currency</label>
               <select id="withdrawal-currency" required>
-                <option value="USDT">USDT</option>
                 <option value="AUD">AUD</option>
-                <option value="USD">USD</option>
+                <option value="USDT">USDT</option>
               </select>
             </div>
-            <div class="field wide">
-              <label for="withdrawal-details">Withdrawal details</label>
-              <textarea id="withdrawal-details" rows="3" maxlength="1000" required placeholder="Enter your requested withdrawal details"></textarea>
-            </div>
+
           </div>
+
           <button class="primary-btn" type="submit">Submit Withdrawal Request</button>
           <p id="withdrawal-message" class="message" role="status"></p>
         </form>
@@ -422,28 +591,34 @@
       <section id="local-transfer-section" class="section dashboard-section hidden">
         <h2>Local Bank Transfer</h2>
         <p class="section-intro">For transfers to banks in Australia only.</p>
+
         <form id="local-transfer-form">
           <div class="form-grid">
             <div class="field">
               <label for="local-recipient-name">Recipient full name</label>
               <input id="local-recipient-name" type="text" maxlength="150" required>
             </div>
+
             <div class="field">
               <label for="local-bank-name">Australian bank name</label>
               <input id="local-bank-name" type="text" maxlength="150" required>
             </div>
+
             <div class="field">
               <label for="local-account-number">Account number</label>
               <input id="local-account-number" type="text" maxlength="50" required>
             </div>
+
             <div class="field">
               <label for="local-bsb">BSB number</label>
               <input id="local-bsb" type="text" maxlength="20" required>
             </div>
+
             <div class="field">
               <label for="local-amount">Amount</label>
               <input id="local-amount" type="number" min="0.00000001" step="any" required>
             </div>
+
             <div class="field">
               <label for="local-currency">Currency</label>
               <select id="local-currency" required>
@@ -451,11 +626,13 @@
                 <option value="USDT">USDT</option>
               </select>
             </div>
+
             <div class="field wide">
               <label for="local-description">Payment description</label>
               <textarea id="local-description" rows="2" maxlength="500"></textarea>
             </div>
           </div>
+
           <button class="primary-btn" type="submit">Submit Local Transfer Request</button>
           <p id="local-transfer-message" class="message" role="status"></p>
         </form>
@@ -464,40 +641,49 @@
       <section id="international-transfer-section" class="section dashboard-section hidden">
         <h2>International Bank Transfer</h2>
         <p class="section-intro">For transfers to banks outside Australia.</p>
+
         <form id="international-transfer-form">
           <div class="form-grid">
             <div class="field">
               <label for="international-recipient-name">Recipient full name</label>
               <input id="international-recipient-name" type="text" maxlength="150" required>
             </div>
+
             <div class="field">
               <label for="international-recipient-country">Recipient country</label>
               <input id="international-recipient-country" type="text" maxlength="100" required>
             </div>
+
             <div class="field">
               <label for="international-bank-name">Bank name</label>
               <input id="international-bank-name" type="text" maxlength="150" required>
             </div>
+
             <div class="field">
               <label for="international-bank-country">Bank country</label>
               <input id="international-bank-country" type="text" maxlength="100" required>
             </div>
+
             <div class="field">
               <label for="international-account-number">Account number</label>
               <input id="international-account-number" type="text" maxlength="60">
             </div>
+
             <div class="field">
               <label for="international-iban">IBAN (if applicable)</label>
               <input id="international-iban" type="text" maxlength="60">
             </div>
+
             <div class="field">
               <label for="international-swift">SWIFT / BIC code</label>
               <input id="international-swift" type="text" maxlength="20" required>
             </div>
+
             <div class="field">
               <label for="international-amount">Amount</label>
               <input id="international-amount" type="number" min="0.00000001" step="any" required>
             </div>
+
             <div class="field">
               <label for="international-currency">Currency</label>
               <select id="international-currency" required>
@@ -506,11 +692,13 @@
                 <option value="AUD">AUD</option>
               </select>
             </div>
+
             <div class="field wide">
               <label for="international-description">Payment description</label>
               <textarea id="international-description" rows="2" maxlength="500"></textarea>
             </div>
           </div>
+
           <button class="primary-btn" type="submit">Submit International Transfer Request</button>
           <p id="international-transfer-message" class="message" role="status"></p>
         </form>
@@ -519,10 +707,15 @@
       <section id="history-section" class="section dashboard-section hidden">
         <h2>Transaction History</h2>
         <p class="section-intro">Your recorded account transactions.</p>
+
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Amount</th></tr></thead>
-            <tbody id="transaction-list"><tr><td colspan="4">Loading transactions...</td></tr></tbody>
+            <thead>
+              <tr><th>Date</th><th>Type</th><th>Description</th><th>Amount</th></tr>
+            </thead>
+            <tbody id="transaction-list">
+              <tr><td colspan="4">Loading transactions...</td></tr>
+            </tbody>
           </table>
         </div>
       </section>
@@ -530,10 +723,15 @@
       <section id="requests-section" class="section dashboard-section hidden">
         <h2>My Requests</h2>
         <p class="section-intro">Check the status of your submitted requests.</p>
+
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Date</th><th>Request type</th><th>Amount</th><th>Status</th></tr></thead>
-            <tbody id="request-list"><tr><td colspan="4">Loading requests...</td></tr></tbody>
+            <thead>
+              <tr><th>Date</th><th>Request type</th><th>Amount</th><th>Status</th></tr>
+            </thead>
+            <tbody id="request-list">
+              <tr><td colspan="4">Loading requests...</td></tr>
+            </tbody>
           </table>
         </div>
       </section>
@@ -541,15 +739,18 @@
       <section id="support-section" class="section dashboard-section hidden">
         <h2>Customer Support</h2>
         <p class="section-intro">Send a message to the VANTIQ support team.</p>
+
         <form id="support-form">
           <div class="field">
             <label for="support-message">Your message</label>
             <textarea id="support-message" rows="5" maxlength="2000" required></textarea>
           </div>
+
           <button class="primary-btn" type="submit">Send Message</button>
           <p id="support-feedback" class="message" role="status"></p>
         </form>
       </section>
+
     </main>
   </div>
 
