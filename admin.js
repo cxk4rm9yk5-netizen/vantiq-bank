@@ -17,7 +17,6 @@ const client = window.supabase.createClient(
   SUPABASE_PUBLISHABLE_KEY
 );
 
-// Elements
 const loginForm = document.getElementById("admin-login");
 const loginButton = document.getElementById("login-button");
 const loginMessage = document.getElementById("admin-message");
@@ -27,15 +26,21 @@ const logoutButton = document.getElementById("logout-button");
 const dashboardMessage = document.getElementById("dashboard-message");
 
 const allowedStatuses = {
-  deposit_requests: ["approved", "rejected"],
+  deposit_requests: ["rejected"],
   withdrawal_requests: ["approved", "rejected"],
   transfer_requests: ["approved", "rejected"],
   support_messages: ["in_progress", "closed"]
 };
 
 let loadingDashboard = false;
+let customerProfiles = [];
+let customerAccounts = [];
+let accountTransactions = [];
 
-// Safely display database content
+// ============================================
+// HELPER FUNCTIONS
+// ============================================
+
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
     "&": "&amp;",
@@ -63,6 +68,49 @@ function showDashboard(user) {
   loginForm.classList.add("hidden");
   adminPanel.classList.remove("hidden");
   adminAccount.textContent = user.email || "Owner account";
+}
+
+function formatDate(value) {
+  if (!value) return "—";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "—";
+
+  return date.toLocaleString();
+}
+
+function formatUSDT(value) {
+  const amount = Number(value);
+
+  if (!Number.isFinite(amount)) {
+    return "0.00000000 USDT";
+  }
+
+  return `${amount.toFixed(8)} USDT`;
+}
+
+function customerName(userId) {
+  const profile = customerProfiles.find(
+    row => row.id === userId
+  );
+
+  if (!profile) return userId || "Unknown customer";
+
+  return `${profile.full_name || profile.email || "Customer"} (${profile.email || userId})`;
+}
+
+function statusLabel(status) {
+  if (status === "approved" || status === "completed") {
+    return "Completed";
+  }
+
+  if (status === "rejected") return "Rejected";
+  if (status === "pending") return "Pending";
+  if (status === "in_progress") return "In progress";
+  if (status === "closed") return "Closed";
+
+  return status || "—";
 }
 
 // ============================================
@@ -127,6 +175,7 @@ loginForm.addEventListener("submit", async event => {
   event.preventDefault();
 
   loginButton.disabled = true;
+
   showLoginMessage("Verifying owner account...");
 
   const email = document.getElementById("email").value.trim();
@@ -170,7 +219,9 @@ logoutButton.addEventListener("click", async () => {
     showLoginMessage("You have signed out.");
 
   } catch (error) {
-    showDashboardMessage("Logout error: " + error.message);
+    showDashboardMessage(
+      "Logout error: " + error.message
+    );
 
   } finally {
     logoutButton.disabled = false;
@@ -189,7 +240,11 @@ document.querySelectorAll(".nav-button").forEach(button => {
       page.classList.add("hidden");
     });
 
-    document.getElementById(section).classList.remove("hidden");
+    const target = document.getElementById(section);
+
+    if (target) {
+      target.classList.remove("hidden");
+    }
 
     document.querySelectorAll(".nav-button").forEach(nav => {
       nav.classList.remove("active");
@@ -203,20 +258,6 @@ document.querySelectorAll(".nav-button").forEach(button => {
 });
 
 // ============================================
-// DATE FORMATTING
-// ============================================
-
-function formatDate(value) {
-  if (!value) return "—";
-
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) return "—";
-
-  return date.toLocaleString();
-}
-
-// ============================================
 // CUSTOMER TABLE
 // ============================================
 
@@ -228,6 +269,13 @@ function renderCustomers(rows) {
     return;
   }
 
+  const accountByUser = new Map(
+    customerAccounts.map(account => [
+      account.user_id,
+      account
+    ])
+  );
+
   container.innerHTML = `
     <table>
       <thead>
@@ -235,21 +283,182 @@ function renderCustomers(rows) {
           <th>Name</th>
           <th>Email</th>
           <th>Account status</th>
+          <th>USDT balance</th>
+          <th>Balance controls</th>
           <th>Created</th>
         </tr>
       </thead>
+
       <tbody>
-        ${rows.map(row => `
+        ${rows.map(row => {
+          const account = accountByUser.get(row.id);
+          const balance = account ? account.balance : 0;
+
+          return `
+            <tr>
+              <td>${escapeHTML(row.full_name || "Not provided")}</td>
+
+              <td>${escapeHTML(row.email || "Not provided")}</td>
+
+              <td>${escapeHTML(row.account_status || "—")}</td>
+
+              <td>
+                <strong>${escapeHTML(formatUSDT(balance))}</strong>
+              </td>
+
+              <td>
+                <button class="action"
+                  data-balance-action="credit"
+                  data-user-id="${escapeHTML(row.id)}">
+                  Add money
+                </button>
+
+                <button class="action reject"
+                  data-balance-action="debit"
+                  data-user-id="${escapeHTML(row.id)}">
+                  Deduct money
+                </button>
+              </td>
+
+              <td>${escapeHTML(formatDate(row.created_at))}</td>
+            </tr>
+          `;
+        }).join("")}
+      </tbody>
+    </table>
+
+    <p class="muted">
+      Balance changes are recorded in the account transaction ledger.
+    </p>
+
+    <h2 style="margin-top:28px;">
+      Recent account transactions
+    </h2>
+
+    <div id="admin-transactions-table"></div>
+  `;
+
+  renderAccountTransactions();
+}
+
+// ============================================
+// TRANSACTION HISTORY
+// ============================================
+
+function renderAccountTransactions() {
+  const container = document.getElementById(
+    "admin-transactions-table"
+  );
+
+  if (!container) return;
+
+  if (!accountTransactions.length) {
+    container.innerHTML =
+      "<p>No account transactions recorded yet.</p>";
+    return;
+  }
+
+  container.innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th>Customer</th>
+          <th>Type</th>
+          <th>Amount</th>
+          <th>Description</th>
+          <th>Date</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        ${accountTransactions.map(row => `
           <tr>
-            <td>${escapeHTML(row.full_name || "Not provided")}</td>
-            <td>${escapeHTML(row.email || "Not provided")}</td>
-            <td>${escapeHTML(row.account_status)}</td>
+            <td>${escapeHTML(customerName(row.user_id))}</td>
+
+            <td>${escapeHTML(row.transaction_type)}</td>
+
+            <td>${escapeHTML(formatUSDT(row.amount))}</td>
+
+            <td>
+              ${escapeHTML(row.description || row.reference || "—")}
+            </td>
+
             <td>${escapeHTML(formatDate(row.created_at))}</td>
           </tr>
         `).join("")}
       </tbody>
     </table>
   `;
+}
+
+// ============================================
+// ADD OR DEDUCT CUSTOMER MONEY
+// ============================================
+
+async function adjustCustomerBalance(userId, action) {
+  const customer = customerProfiles.find(
+    row => row.id === userId
+  );
+
+  if (!customer) {
+    showDashboardMessage("Customer record could not be found.");
+    return;
+  }
+
+  const amountText = prompt(
+    `${action === "credit" ? "Amount to ADD" : "Amount to DEDUCT"} for ${customer.email} (USDT):`
+  );
+
+  if (amountText === null) return;
+
+  const amount = Number(amountText.trim());
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    alert("Enter a valid amount greater than zero.");
+    return;
+  }
+
+  const descriptionText = prompt(
+    "Enter a note for the account transaction:",
+    action === "credit"
+      ? "Admin balance credit"
+      : "Admin balance debit"
+  );
+
+  if (descriptionText === null) return;
+
+  const description = descriptionText.trim();
+
+  if (!description) {
+    alert("A transaction note is required.");
+    return;
+  }
+
+  const confirmed = confirm(
+    `${action === "credit" ? "Add" : "Deduct"} ${formatUSDT(amount)} ${action === "credit" ? "to" : "from"} ${customer.email}'s balance?`
+  );
+
+  if (!confirmed) return;
+
+  showDashboardMessage("Updating customer balance...");
+
+  const { data, error } = await client.rpc(
+    "admin_adjust_balance",
+    {
+      p_user_id: userId,
+      p_amount: amount,
+      p_action: action,
+      p_description: description
+    }
+  );
+
+  if (error) throw error;
+
+  showDashboardMessage(
+    `Balance updated. New balance: ${formatUSDT(data)}`
+  );
+
+  await loadDashboard();
 }
 
 // ============================================
@@ -271,32 +480,64 @@ function renderRequests(tableName, containerId, rows, columns) {
           ${columns.map(column =>
             `<th>${escapeHTML(column.label)}</th>`
           ).join("")}
+
           <th>Status</th>
           <th>Created</th>
           <th>Actions</th>
         </tr>
       </thead>
+
       <tbody>
         ${rows.map(row => `
           <tr>
-            ${columns.map(column =>
-              `<td>${escapeHTML(row[column.key] ?? "—")}</td>`
-            ).join("")}
-            <td>${escapeHTML(row.status)}</td>
+            ${columns.map(column => {
+              const value =
+                column.key === "user_id" ||
+                column.key === "sender_id"
+                  ? customerName(row[column.key])
+                  : row[column.key];
+
+              return `<td>${escapeHTML(value ?? "—")}</td>`;
+            }).join("")}
+
+            <td>${escapeHTML(statusLabel(row.status))}</td>
+
             <td>${escapeHTML(formatDate(row.created_at))}</td>
+
             <td>
-              ${allowedStatuses[tableName]
-                .filter(status => status !== row.status)
-                .map(status => `
-                  <button
-                    class="action ${status === "rejected" ? "reject" : ""}"
-                    data-table="${tableName}"
-                    data-id="${escapeHTML(row.id)}"
-                    data-status="${status}"
-                  >
-                    ${status.replace("_", " ")}
-                  </button>
-                `).join("") || "No actions"}
+              ${
+                tableName === "deposit_requests" &&
+                row.status === "pending"
+                  ? `
+                    <button class="action"
+                      data-complete-deposit="${escapeHTML(row.id)}">
+                      Complete &amp; credit
+                    </button>
+
+                    <button class="action reject"
+                      data-table="${tableName}"
+                      data-id="${escapeHTML(row.id)}"
+                      data-status="rejected">
+                      Reject
+                    </button>
+                  `
+                  : (allowedStatuses[tableName] || [])
+                      .filter(status => status !== row.status)
+                      .map(status => `
+                        <button class="action ${status === "rejected" ? "reject" : ""}"
+                          data-table="${tableName}"
+                          data-id="${escapeHTML(row.id)}"
+                          data-status="${status}">
+                          ${
+                            status === "approved"
+                              ? "Complete"
+                              : status === "rejected"
+                                ? "Reject"
+                                : status.replace("_", " ")
+                          }
+                        </button>
+                      `).join("") || "No actions"
+              }
             </td>
           </tr>
         `).join("")}
@@ -318,6 +559,8 @@ async function loadDashboard() {
 
   const tables = [
     "customer_profiles",
+    "customer_accounts",
+    "account_transactions",
     "deposit_requests",
     "withdrawal_requests",
     "transfer_requests",
@@ -342,11 +585,17 @@ async function loadDashboard() {
 
     const [
       customers,
+      accounts,
+      transactions,
       deposits,
       withdrawals,
       transfers,
       support
     ] = results;
+
+    customerProfiles = customers;
+    customerAccounts = accounts;
+    accountTransactions = transactions;
 
     document.getElementById("customer-count").textContent =
       customers.length;
@@ -370,7 +619,7 @@ async function loadDashboard() {
       "deposits-table",
       deposits,
       [
-        { key: "user_id", label: "Customer ID" },
+        { key: "user_id", label: "Customer" },
         { key: "amount", label: "Amount" },
         { key: "currency", label: "Currency" },
         { key: "reference", label: "Reference" }
@@ -382,7 +631,7 @@ async function loadDashboard() {
       "withdrawals-table",
       withdrawals,
       [
-        { key: "user_id", label: "Customer ID" },
+        { key: "user_id", label: "Customer" },
         { key: "amount", label: "Amount" },
         { key: "currency", label: "Currency" },
         { key: "reference", label: "Reference" }
@@ -394,7 +643,7 @@ async function loadDashboard() {
       "transfers-table",
       transfers,
       [
-        { key: "sender_id", label: "Sender ID" },
+        { key: "sender_id", label: "Sender" },
         { key: "recipient_reference", label: "Recipient reference" },
         { key: "amount", label: "Amount" },
         { key: "currency", label: "Currency" }
@@ -406,12 +655,14 @@ async function loadDashboard() {
       "support-table",
       support,
       [
-        { key: "user_id", label: "Customer ID" },
+        { key: "user_id", label: "Customer" },
         { key: "message", label: "Message" }
       ]
     );
 
-    showDashboardMessage("Database records loaded successfully.");
+    showDashboardMessage(
+      "Database records loaded successfully."
+    );
 
   } catch (error) {
     console.error("VANTIQ database error:", error);
@@ -426,17 +677,99 @@ async function loadDashboard() {
 }
 
 // ============================================
-// UPDATE REQUEST STATUS
+// ADMIN ACTIONS
 // ============================================
 
 document.addEventListener("click", async event => {
-  const button = event.target.closest("button[data-table]");
 
-  if (!button) return;
+  // ADD OR DEDUCT BALANCE
+  const balanceButton = event.target.closest(
+    "button[data-balance-action]"
+  );
 
-  const table = button.dataset.table;
-  const id = button.dataset.id;
-  const status = button.dataset.status;
+  if (balanceButton) {
+    const userId = balanceButton.dataset.userId;
+    const action = balanceButton.dataset.balanceAction;
+
+    balanceButton.disabled = true;
+
+    try {
+      await adjustCustomerBalance(userId, action);
+
+    } catch (error) {
+      console.error("Balance update error:", error);
+
+      showDashboardMessage(
+        "Balance update error: " + error.message
+      );
+
+    } finally {
+      balanceButton.disabled = false;
+    }
+
+    return;
+  }
+
+  // COMPLETE AND CREDIT DEPOSIT
+  const completeDepositButton = event.target.closest(
+    "button[data-complete-deposit]"
+  );
+
+  if (completeDepositButton) {
+    const requestId =
+      completeDepositButton.dataset.completeDeposit;
+
+    const confirmed = confirm(
+      "Only continue after verifying that this USDT deposit was actually received. Complete the request and credit the customer's balance?"
+    );
+
+    if (!confirmed) return;
+
+    completeDepositButton.disabled = true;
+
+    showDashboardMessage(
+      "Completing deposit and updating balance..."
+    );
+
+    try {
+      const { data, error } = await client.rpc(
+        "admin_complete_deposit",
+        {
+          p_request_id: requestId
+        }
+      );
+
+      if (error) throw error;
+
+      showDashboardMessage(
+        `Deposit completed. Customer balance is now ${formatUSDT(data)}.`
+      );
+
+      await loadDashboard();
+
+    } catch (error) {
+      console.error("Deposit completion error:", error);
+
+      showDashboardMessage(
+        "Deposit completion error: " + error.message
+      );
+
+      completeDepositButton.disabled = false;
+    }
+
+    return;
+  }
+
+  // UPDATE REQUEST STATUS
+  const statusButton = event.target.closest(
+    "button[data-table]"
+  );
+
+  if (!statusButton) return;
+
+  const table = statusButton.dataset.table;
+  const id = statusButton.dataset.id;
+  const status = statusButton.dataset.status;
 
   if (!allowedStatuses[table]?.includes(status)) {
     showDashboardMessage("Invalid action.");
@@ -444,27 +777,30 @@ document.addEventListener("click", async event => {
   }
 
   const confirmed = confirm(
-    `Change this request status to ${status}?`
+    `Change this request status to ${statusLabel(status)}?`
   );
 
   if (!confirmed) return;
 
-  button.disabled = true;
+  statusButton.disabled = true;
 
   try {
     const { data, error } = await client
       .from(table)
       .update({ status })
       .eq("id", id)
+      .eq("status", table === "support_messages" ? "open" : "pending")
       .select("id");
 
     if (error) throw error;
 
     if (!data?.length) {
-      throw new Error("No record was updated.");
+      throw new Error(
+        "No pending record was updated. It may already have been handled."
+      );
     }
 
-    showDashboardMessage("Record status updated.");
+    showDashboardMessage("Request status updated.");
 
     await loadDashboard();
 
@@ -475,7 +811,7 @@ document.addEventListener("click", async event => {
       "Update error: " + error.message
     );
 
-    button.disabled = false;
+    statusButton.disabled = false;
   }
 });
 
