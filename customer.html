@@ -1,0 +1,344 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VANTIQ Bank | Customer Banking</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f3f5f9;
+      color: #17233b;
+    }
+
+    header {
+      background: #071a35;
+      color: white;
+      padding: 20px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .brand {
+      font-size: 23px;
+      font-weight: bold;
+      letter-spacing: 3px;
+    }
+
+    .gold { color: #d9b66f; }
+
+    main {
+      max-width: 1100px;
+      margin: 35px auto;
+      padding: 0 20px;
+    }
+
+    .login-card {
+      max-width: 430px;
+      margin: 65px auto;
+      background: white;
+      padding: 30px;
+      border-radius: 12px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 13px;
+      margin: 10px 0;
+      border: 1px solid #d9e0ea;
+      border-radius: 6px;
+      font: inherit;
+    }
+
+    button {
+      padding: 12px 17px;
+      border: 0;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    .primary {
+      background: #0b2040;
+      color: white;
+    }
+
+    .gold-button {
+      background: #d9b66f;
+      color: #071a35;
+    }
+
+    .logout {
+      background: #d9b66f;
+      color: #071a35;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      margin: 25px 0;
+    }
+
+    .tab {
+      background: white;
+      color: #17233b;
+      white-space: nowrap;
+    }
+
+    .tab.active {
+      background: #0b2040;
+      color: white;
+    }
+
+    .card {
+      background: white;
+      border: 1px solid #e5eaf1;
+      border-radius: 12px;
+      padding: 22px;
+      margin-bottom: 20px;
+    }
+
+    .balance-card {
+      background: #0b2040;
+      color: white;
+      padding: 30px;
+      border-radius: 14px;
+      margin-bottom: 22px;
+    }
+
+    .balance-card h1 {
+      font-size: 35px;
+      margin: 10px 0;
+    }
+
+    .muted {
+      color: #718096;
+      font-size: 14px;
+    }
+
+    .balance-card .muted {
+      color: #c6d2e2;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+    }
+
+    .hidden { display: none !important; }
+
+    .status {
+      color: #718096;
+      font-size: 14px;
+      overflow-wrap: anywhere;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 520px;
+    }
+
+    th, td {
+      padding: 13px 10px;
+      text-align: left;
+      border-bottom: 1px solid #edf0f5;
+      font-size: 13px;
+    }
+
+    th { color: #718096; }
+
+    .table-wrap { overflow-x: auto; }
+
+    @media(max-width: 600px) {
+      main { margin: 20px auto; }
+      .balance-card h1 { font-size: 28px; }
+    }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <div class="brand">VANTIQ <span class="gold">BANK</span></div>
+  <button id="logout-button" class="logout hidden">Sign out</button>
+</header>
+
+<main>
+
+  <section id="login-section" class="login-card">
+    <h2>Welcome to VANTIQ</h2>
+    <p class="muted">Sign in to your customer account.</p>
+
+    <form id="login-form">
+      <input id="email" type="email" placeholder="Email address" required>
+      <input id="password" type="password" placeholder="Password" required>
+      <button class="primary" style="width:100%" type="submit">
+        Sign in
+      </button>
+    </form>
+
+    <p id="login-message" class="status" aria-live="polite"></p>
+
+    <p class="muted">
+      New customer? Contact VANTIQ support to request account access.
+    </p>
+  </section>
+
+  <section id="customer-dashboard" class="hidden">
+
+    <div class="card">
+      <h2 id="customer-name">Welcome</h2>
+      <p class="muted" id="customer-email"></p>
+      <p class="muted" id="account-status"></p>
+    </div>
+
+    <div class="balance-card">
+      <p class="muted">ACCOUNT OVERVIEW</p>
+      <h1>Account information</h1>
+      <p class="muted">
+        Your verified account information and requests appear below.
+      </p>
+    </div>
+
+    <nav class="tabs">
+      <button class="tab active" data-section="home">Overview</button>
+      <button class="tab" data-section="deposit">Deposit</button>
+      <button class="tab" data-section="withdraw">Withdrawal</button>
+      <button class="tab" data-section="transfer">Transfer</button>
+      <button class="tab" data-section="history">My requests</button>
+      <button class="tab" data-section="support">Support</button>
+    </nav>
+
+    <p id="dashboard-message" class="status" aria-live="polite"></p>
+
+    <section id="home" class="customer-section">
+      <div class="grid">
+        <div class="card">
+          <p class="muted">Deposit requests</p>
+          <h2 id="deposit-total">0</h2>
+        </div>
+
+        <div class="card">
+          <p class="muted">Withdrawal requests</p>
+          <h2 id="withdrawal-total">0</h2>
+        </div>
+
+        <div class="card">
+          <p class="muted">Transfer requests</p>
+          <h2 id="transfer-total">0</h2>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Account information</h3>
+        <p id="profile-name">Name: —</p>
+        <p id="profile-email">Email: —</p>
+        <p id="profile-status">Status: —</p>
+      </div>
+    </section>
+
+    <section id="deposit" class="customer-section hidden">
+      <div class="card">
+        <h2>Deposit request</h2>
+
+        <form id="deposit-form">
+          <label>Amount</label>
+          <input type="number" id="deposit-amount" min="0.01" step="0.01" required>
+
+          <label>Currency</label>
+          <select id="deposit-currency">
+            <option value="AUD">AUD</option>
+            <option value="USDT">USDT</option>
+          </select>
+
+          <label>Payment reference</label>
+          <input id="deposit-reference" maxlength="120" placeholder="Reference or payment information">
+
+          <button class="primary" type="submit">Submit deposit request</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="withdraw" class="customer-section hidden">
+      <div class="card">
+        <h2>Withdrawal request</h2>
+
+        <form id="withdrawal-form">
+          <label>Amount</label>
+          <input type="number" id="withdrawal-amount" min="0.01" step="0.01" required>
+
+          <label>Currency</label>
+          <select id="withdrawal-currency">
+            <option value="AUD">AUD</option>
+            <option value="USDT">USDT</option>
+          </select>
+
+          <label>Destination reference</label>
+          <input id="withdrawal-reference" maxlength="120" placeholder="Reference only — do not enter passwords or private keys">
+
+          <button class="primary" type="submit">Submit withdrawal request</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="transfer" class="customer-section hidden">
+      <div class="card">
+        <h2>Transfer request</h2>
+
+        <form id="transfer-form">
+          <label>Recipient reference</label>
+          <input id="recipient-reference" maxlength="120" required>
+
+          <label>Amount</label>
+          <input type="number" id="transfer-amount" min="0.01" step="0.01" required>
+
+          <label>Currency</label>
+          <select id="transfer-currency">
+            <option value="AUD">AUD</option>
+            <option value="USDT">USDT</option>
+          </select>
+
+          <button class="primary" type="submit">Submit transfer request</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="history" class="customer-section hidden">
+      <div class="card">
+        <h2>My requests</h2>
+        <div id="request-history" class="table-wrap">
+          <p>No requests loaded.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="support" class="customer-section hidden">
+      <div class="card">
+        <h2>Customer support</h2>
+
+        <form id="support-form">
+          <textarea id="support-message" rows="5" maxlength="3000" placeholder="How can we help you?" required></textarea>
+          <button class="primary" type="submit">Send message</button>
+        </form>
+      </div>
+    </section>
+
+  </section>
+</main>
+
+<script src="customer.js"></script>
+</body>
+</html>
