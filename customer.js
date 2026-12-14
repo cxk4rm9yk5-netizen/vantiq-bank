@@ -297,7 +297,9 @@ async function loadRequests() {
   }
 
   body.innerHTML = allRequests.map((request) => {
-    const status = String(request.status || "Pending").toLowerCase();
+    let status = String(request.status || "Pending").toLowerCase();
+
+    if (status === "approved") status = "completed";
 
     const statusClass = ["completed", "rejected"].includes(status)
       ? status
@@ -367,17 +369,12 @@ async function submitDeposit(event) {
   const currency = $("deposit-currency").value;
   const reference = $("deposit-reference").value.trim();
 
-  if (
-    !Number.isFinite(amount) ||
-    amount <= 0 ||
-    !reference
-  ) {
+  if (!Number.isFinite(amount) || amount <= 0 || !reference) {
     showMessage(
       "deposit-message",
       "Enter a valid amount and payment reference.",
       true
     );
-
     return;
   }
 
@@ -406,6 +403,7 @@ async function submitDeposit(event) {
     );
 
     await loadRequests();
+
   } catch (error) {
     console.error(error);
 
@@ -431,8 +429,7 @@ function setupWithdrawalType() {
   if (!typeSelect || !localFields || !internationalFields) return;
 
   const localInputs = localFields.querySelectorAll("input");
-  const internationalInputs =
-    internationalFields.querySelectorAll("input");
+  const internationalInputs = internationalFields.querySelectorAll("input");
 
   function updateWithdrawalFields() {
     const type = typeSelect.value;
@@ -458,7 +455,6 @@ function setupWithdrawalType() {
         ].includes(input.id);
     });
 
-    // Account number OR IBAN is accepted for international banking.
     const internationalAccount = $("withdrawal-int-account");
     const internationalIban = $("withdrawal-int-iban");
 
@@ -467,7 +463,6 @@ function setupWithdrawalType() {
   }
 
   typeSelect.addEventListener("change", updateWithdrawalFields);
-
   updateWithdrawalFields();
 }
 
@@ -488,7 +483,6 @@ async function submitWithdrawal(event) {
       "Enter a valid withdrawal amount.",
       true
     );
-
     return;
   }
 
@@ -498,7 +492,6 @@ async function submitWithdrawal(event) {
       "Please choose Local Bank or International Bank.",
       true
     );
-
     return;
   }
 
@@ -517,7 +510,6 @@ async function submitWithdrawal(event) {
         "Please complete the required local bank details.",
         true
       );
-
       return;
     }
 
@@ -546,7 +538,6 @@ async function submitWithdrawal(event) {
         "Please complete the required international bank details.",
         true
       );
-
       return;
     }
 
@@ -556,7 +547,6 @@ async function submitWithdrawal(event) {
         "Enter an account number or IBAN.",
         true
       );
-
       return;
     }
 
@@ -573,7 +563,6 @@ async function submitWithdrawal(event) {
   }
 
   const details = bankDetails.join(" | ");
-
   const button = event.submitter;
 
   if (button) {
@@ -582,8 +571,6 @@ async function submitWithdrawal(event) {
   }
 
   try {
-    // This matches the Supabase SQL function already installed.
-    // Bank details are stored in the existing p_reference field.
     const { data, error } = await db.rpc(
       "customer_submit_withdrawal",
       {
@@ -603,9 +590,8 @@ async function submitWithdrawal(event) {
 
     $("withdrawal-form").reset();
 
-    // Hide both bank-detail panels after resetting the form.
-    $("withdrawal-local-fields")?.classList.add("hidden");
-    $("withdrawal-international-fields")?.classList.add("hidden");
+    // Reapply the selector's default state after resetting.
+    $("withdrawal-type").dispatchEvent(new Event("change"));
 
     showMessage(
       "withdrawal-message",
@@ -649,7 +635,6 @@ async function submitTransfer(event, transferType) {
       "Enter a valid transfer amount.",
       true
     );
-
     return;
   }
 
@@ -658,8 +643,7 @@ async function submitTransfer(event, transferType) {
   if (isLocal) {
     const recipient = $(`${prefix}-recipient-name`).value.trim();
     const bank = $(`${prefix}-bank-name`).value.trim();
-    const accountNumber =
-      $(`${prefix}-account-number`).value.trim();
+    const accountNumber = $(`${prefix}-account-number`).value.trim();
     const bsb = $(`${prefix}-bsb`).value.trim();
     const description = $(`${prefix}-description`).value.trim();
 
@@ -669,7 +653,6 @@ async function submitTransfer(event, transferType) {
         "Please complete all required local bank details.",
         true
       );
-
       return;
     }
 
@@ -683,29 +666,14 @@ async function submitTransfer(event, transferType) {
     ].join(" | ");
 
   } else {
-    const recipient =
-      $("international-recipient-name").value.trim();
-
-    const recipientCountry =
-      $("international-recipient-country").value.trim();
-
-    const bank =
-      $("international-bank-name").value.trim();
-
-    const bankCountry =
-      $("international-bank-country").value.trim();
-
-    const accountNumber =
-      $("international-account-number").value.trim();
-
-    const iban =
-      $("international-iban").value.trim();
-
-    const swift =
-      $("international-swift").value.trim();
-
-    const description =
-      $("international-description").value.trim();
+    const recipient = $("international-recipient-name").value.trim();
+    const recipientCountry = $("international-recipient-country").value.trim();
+    const bank = $("international-bank-name").value.trim();
+    const bankCountry = $("international-bank-country").value.trim();
+    const accountNumber = $("international-account-number").value.trim();
+    const iban = $("international-iban").value.trim();
+    const swift = $("international-swift").value.trim();
+    const description = $("international-description").value.trim();
 
     if (
       !recipient ||
@@ -720,7 +688,6 @@ async function submitTransfer(event, transferType) {
         "Complete the required details, including an account number or IBAN.",
         true
       );
-
       return;
     }
 
@@ -795,7 +762,6 @@ async function submitSupport(event) {
       "Please enter a message.",
       true
     );
-
     return;
   }
 
@@ -872,7 +838,6 @@ async function handleLogin(event) {
 
   const email = $("login-email").value.trim();
   const password = $("login-password").value;
-
   const button = event.submitter;
 
   if (button) {
@@ -926,10 +891,7 @@ async function logout() {
   customerAccount = null;
 
   showLogin();
-
   $("login-form")?.reset();
-
-  navigateTo("home");
 }
 
 // --------------------------------------------------
@@ -998,13 +960,8 @@ function setupNavigation() {
 
 function setupForms() {
   $("login-form")?.addEventListener("submit", handleLogin);
-
   $("deposit-form")?.addEventListener("submit", submitDeposit);
-
-  $("withdrawal-form")?.addEventListener(
-    "submit",
-    submitWithdrawal
-  );
+  $("withdrawal-form")?.addEventListener("submit", submitWithdrawal);
 
   $("local-transfer-form")?.addEventListener(
     "submit",
@@ -1016,15 +973,8 @@ function setupForms() {
     (event) => submitTransfer(event, "international")
   );
 
-  $("support-form")?.addEventListener(
-    "submit",
-    submitSupport
-  );
-
-  $("refresh-balance")?.addEventListener(
-    "click",
-    refreshDashboard
-  );
+  $("support-form")?.addEventListener("submit", submitSupport);
+  $("refresh-balance")?.addEventListener("click", refreshDashboard);
 
   setupWithdrawalType();
 }
@@ -1060,7 +1010,6 @@ async function initializePortal() {
       currentUser = null;
       customerProfile = null;
       customerAccount = null;
-
       showLogin();
 
     } else if (event === "SIGNED_IN" && session && !currentUser) {
@@ -1069,7 +1018,4 @@ async function initializePortal() {
   });
 }
 
-document.addEventListener(
-  "DOMContentLoaded",
-  initializePortal
-);
+document.addEventListener("DOMContentLoaded", initializePortal);
