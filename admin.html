@@ -1,0 +1,194 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101a2b">
+  <title>VANTIQ — Owner Administration</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    body {
+      min-height: 100vh;
+      background: #101a2b;
+      color: #f7f5ef;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .admin-header {
+      padding: 25px 7%;
+      border-bottom: 1px solid rgba(255,255,255,.1);
+    }
+
+    .admin-main {
+      width: min(440px, 90%);
+      margin: auto;
+      padding: 55px 0;
+    }
+
+    .admin-card {
+      background: #19263a;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 18px;
+      padding: 34px;
+      box-shadow: 0 20px 60px rgba(0,0,0,.2);
+    }
+
+    .admin-eyebrow {
+      color: #d6b979;
+      font-size: 11px;
+      letter-spacing: 2px;
+      margin-bottom: 14px;
+    }
+
+    .admin-card h1 {
+      font-size: 30px;
+      margin: 0 0 12px;
+    }
+
+    .admin-description {
+      color: #b8c0cc;
+      line-height: 1.7;
+      margin-bottom: 28px;
+    }
+
+    .admin-card label {
+      display: block;
+      margin: 18px 0 8px;
+      font-size: 13px;
+    }
+
+    .admin-card input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 14px;
+      border: 1px solid #435168;
+      border-radius: 8px;
+      background: #101a2b;
+      color: white;
+      font-size: 15px;
+    }
+
+    .admin-card input:focus {
+      outline: 2px solid #d6b979;
+      border-color: #d6b979;
+    }
+
+    .admin-submit {
+      width: 100%;
+      padding: 15px;
+      margin-top: 24px;
+      border: 0;
+      border-radius: 8px;
+      background: #d6b979;
+      color: #101a2b;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .admin-submit:disabled {
+      opacity: .6;
+      cursor: wait;
+    }
+
+    .admin-message {
+      min-height: 22px;
+      margin-top: 18px;
+      color: #e6c982;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .admin-footer {
+      text-align: center;
+      padding: 24px;
+      color: #8994a5;
+      font-size: 12px;
+    }
+
+    .admin-panel {
+      display: none;
+      margin-top: 25px;
+      padding: 22px;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 12px;
+      background: #101a2b;
+    }
+
+    .admin-panel button {
+      padding: 11px 18px;
+      border: 1px solid #d6b979;
+      border-radius: 7px;
+      background: transparent;
+      color: #d6b979;
+      cursor: pointer;
+    }
+
+    .admin-panel p {
+      color: #b8c0cc;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+
+<body>
+  <header class="admin-header">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">V</span>
+      <span><strong>VANTIQ</strong><small>BANK</small></span>
+    </a>
+  </header>
+
+  <main class="admin-main">
+    <section class="admin-card">
+      <div class="admin-eyebrow">PRIVATE ADMINISTRATION</div>
+      <h1>Owner sign in</h1>
+      <p class="admin-description">
+        Sign in with your authorised VANTIQ administrator account.
+      </p>
+
+      <form id="admin-login">
+        <label for="email">Administrator email</label>
+        <input
+          id="email"
+          type="email"
+          value="vantiqbnk@outlook.com"
+          autocomplete="username"
+          required
+        >
+
+        <label for="password">Password</label>
+        <input
+          id="password"
+          type="password"
+          autocomplete="current-password"
+          placeholder="Enter your password"
+          required
+        >
+
+        <button class="admin-submit" id="login-button" type="submit">
+          Sign in securely
+        </button>
+      </form>
+
+      <div class="admin-message" id="admin-message" role="status"
+           aria-live="polite"></div>
+
+      <section class="admin-panel" id="admin-panel">
+        <h2>Welcome, VANTIQ Owner</h2>
+        <p id="admin-account"></p>
+        <p>Your owner account has passed the administrator permission check.</p>
+        <button type="button" id="logout-button">Sign out</button>
+      </section>
+    </section>
+  </main>
+
+  <footer class="admin-footer">
+    VANTIQ Owner Administration
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
