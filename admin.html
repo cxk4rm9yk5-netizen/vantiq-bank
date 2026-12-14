@@ -1,192 +1,157 @@
 
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101a2b">
-  <title>VANTIQ — Owner Administration</title>
-  <link rel="stylesheet" href="styles.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VANTIQ | Owner Administration</title>
   <style>
+    * { box-sizing: border-box; }
     body {
-      min-height: 100vh;
-      background: #101a2b;
-      color: #f7f5ef;
-      display: flex;
-      flex-direction: column;
+      margin: 0;
+      background: #f3f5f8;
+      color: #18243a;
+      font-family: Arial, sans-serif;
     }
-
-    .admin-header {
-      padding: 25px 7%;
-      border-bottom: 1px solid rgba(255,255,255,.1);
-    }
-
-    .admin-main {
-      width: min(440px, 90%);
-      margin: auto;
-      padding: 55px 0;
-    }
-
-    .admin-card {
-      background: #19263a;
-      border: 1px solid rgba(255,255,255,.12);
-      border-radius: 18px;
-      padding: 34px;
-      box-shadow: 0 20px 60px rgba(0,0,0,.2);
-    }
-
-    .admin-eyebrow {
-      color: #d6b979;
-      font-size: 11px;
-      letter-spacing: 2px;
-      margin-bottom: 14px;
-    }
-
-    .admin-card h1 {
-      font-size: 30px;
-      margin: 0 0 12px;
-    }
-
-    .admin-description {
-      color: #b8c0cc;
-      line-height: 1.7;
-      margin-bottom: 28px;
-    }
-
-    .admin-card label {
-      display: block;
-      margin: 18px 0 8px;
-      font-size: 13px;
-    }
-
-    .admin-card input {
-      width: 100%;
-      box-sizing: border-box;
-      padding: 14px;
-      border: 1px solid #435168;
-      border-radius: 8px;
-      background: #101a2b;
+    header {
+      background: #101d35;
       color: white;
-      font-size: 15px;
+      padding: 22px 6%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
     }
-
-    .admin-card input:focus {
-      outline: 2px solid #d6b979;
-      border-color: #d6b979;
-    }
-
-    .admin-submit {
-      width: 100%;
-      padding: 15px;
-      margin-top: 24px;
-      border: 0;
-      border-radius: 8px;
-      background: #d6b979;
-      color: #101a2b;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .admin-submit:disabled {
-      opacity: .6;
-      cursor: wait;
-    }
-
-    .admin-message {
-      min-height: 22px;
-      margin-top: 18px;
-      color: #e6c982;
-      font-size: 13px;
-      line-height: 1.5;
-    }
-
-    .admin-footer {
-      text-align: center;
-      padding: 24px;
-      color: #8994a5;
-      font-size: 12px;
-    }
-
-    .admin-panel {
-      display: none;
-      margin-top: 25px;
-      padding: 22px;
-      border: 1px solid rgba(255,255,255,.12);
+    header h1 { margin: 0; font-size: 21px; letter-spacing: 2px; }
+    header span { color: #d6b875; }
+    main { max-width: 1200px; margin: 35px auto; padding: 0 20px; }
+    .panel {
+      background: white;
+      padding: 25px;
       border-radius: 12px;
-      background: #101a2b;
+      box-shadow: 0 5px 22px #15233a0d;
+      margin-bottom: 22px;
     }
-
-    .admin-panel button {
-      padding: 11px 18px;
-      border: 1px solid #d6b979;
+    input, button {
+      font: inherit;
       border-radius: 7px;
-      background: transparent;
-      color: #d6b979;
-      cursor: pointer;
+      padding: 12px 14px;
     }
-
-    .admin-panel p {
-      color: #b8c0cc;
-      line-height: 1.6;
+    input {
+      display: block;
+      width: 100%;
+      margin: 12px 0;
+      border: 1px solid #d7dce5;
+    }
+    button {
+      border: 0;
+      cursor: pointer;
+      background: #c5a45e;
+      color: #101d35;
+      font-weight: bold;
+    }
+    button:disabled { opacity: .5; cursor: wait; }
+    .secondary { background: #e9edf3; color: #18243a; }
+    .danger { background: #f8e4e4; color: #8d2525; }
+    #dashboard, #admin-panel { display: none; }
+    #admin-message { color: #657086; min-height: 20px; }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 15px;
+      margin-bottom: 22px;
+    }
+    .stat {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 5px 22px #15233a0d;
+    }
+    .stat small { color: #68758a; }
+    .stat strong { display: block; font-size: 27px; margin-top: 9px; }
+    .nav {
+      display: flex;
+      gap: 9px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+    .nav button { background: #e5eaf1; color: #18243a; }
+    .nav button.active { background: #101d35; color: white; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 650px; }
+    th, td {
+      padding: 13px 11px;
+      border-bottom: 1px solid #e9edf2;
+      text-align: left;
+      font-size: 13px;
+    }
+    th { color: #69758a; background: #f8f9fb; }
+    .actions { display: flex; gap: 7px; flex-wrap: wrap; }
+    .actions button { padding: 8px 10px; font-size: 12px; }
+    .muted { color: #68758a; }
+    @media (max-width: 600px) {
+      header { padding: 18px; }
+      main { margin-top: 20px; padding: 0 12px; }
+      .panel { padding: 18px; }
     }
   </style>
 </head>
-
 <body>
-  <header class="admin-header">
-    <a class="brand" href="index.html">
-      <span class="brand-mark">V</span>
-      <span><strong>VANTIQ</strong><small>BANK</small></span>
-    </a>
+  <header>
+    <h1>VANTIQ <span>OWNER</span></h1>
+    <button id="logout-button" class="secondary">Sign out</button>
   </header>
 
-  <main class="admin-main">
-    <section class="admin-card">
-      <div class="admin-eyebrow">PRIVATE ADMINISTRATION</div>
-      <h1>Owner sign in</h1>
-      <p class="admin-description">
-        Sign in with your authorised VANTIQ administrator account.
-      </p>
-
+  <main>
+    <section id="login-panel" class="panel">
+      <h2>Owner sign in</h2>
+      <p class="muted">Sign in with your authorised owner account.</p>
       <form id="admin-login">
-        <label for="email">Administrator email</label>
-        <input
-          id="email"
-          type="email"
-          value="vantiqbnk@outlook.com"
-          autocomplete="username"
-          required
-        >
-
-        <label for="password">Password</label>
-        <input
-          id="password"
-          type="password"
-          autocomplete="current-password"
-          placeholder="Enter your password"
-          required
-        >
-
-        <button class="admin-submit" id="login-button" type="submit">
-          Sign in securely
-        </button>
+        <input id="email" type="email" value="vantiqbnk@outlook.com"
+          autocomplete="username" required>
+        <input id="password" type="password" placeholder="Password"
+          autocomplete="current-password" required>
+        <button id="login-button" type="submit">Sign in securely</button>
       </form>
+      <p id="admin-message" aria-live="polite"></p>
+    </section>
 
-      <div class="admin-message" id="admin-message" role="status"
-           aria-live="polite"></div>
+    <section id="dashboard">
+      <div class="panel">
+        <h2>Owner dashboard</h2>
+        <p id="admin-account" class="muted"></p>
+        <p id="dashboard-message" class="muted" aria-live="polite">
+          Loading your records...
+        </p>
+      </div>
 
-      <section class="admin-panel" id="admin-panel">
-        <h2>Welcome, VANTIQ Owner</h2>
-        <p id="admin-account"></p>
-        <p>Your owner account has passed the administrator permission check.</p>
-        <button type="button" id="logout-button">Sign out</button>
+      <div class="cards">
+        <div class="stat"><small>Customer profiles</small><strong id="count-customers">—</strong></div>
+        <div class="stat"><small>Deposit requests</small><strong id="count-deposits">—</strong></div>
+        <div class="stat"><small>Withdrawal requests</small><strong id="count-withdrawals">—</strong></div>
+        <div class="stat"><small>Transfer requests</small><strong id="count-transfers">—</strong></div>
+        <div class="stat"><small>Support messages</small><strong id="count-support">—</strong></div>
+      </div>
+
+      <div class="nav">
+        <button class="active" data-section="customers">Customers</button>
+        <button data-section="deposits">Deposits</button>
+        <button data-section="withdrawals">Withdrawals</button>
+        <button data-section="transfers">Transfers</button>
+        <button data-section="support">Support</button>
+      </div>
+
+      <section class="panel">
+        <h2 id="table-title">Customer profiles</h2>
+        <div class="table-wrap">
+          <table>
+            <thead id="table-head"></thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
       </section>
     </section>
   </main>
-
-  <footer class="admin-footer">
-    VANTIQ Owner Administration
-  </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="admin.js"></script>
