@@ -3,12 +3,11 @@ const SUPABASE_URL = "https://xxwwhzsrmzdtigzsdfma.supabase.co";
 const SUPABASE_KEY = "sb_publishable_zj-NseBYEWurmx-MEA4lzQ_GRyhDnF8";
 
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
 const $ = (id) => document.getElementById(id);
 
 let currentUser = null;
 
-function message(id, text, error = false) {
+function showMessage(id, text, error = false) {
   const el = $(id);
   if (!el) return;
   el.textContent = text;
@@ -22,8 +21,9 @@ async function startPortal() {
   currentUser = data.session?.user || null;
 
   if (!currentUser) {
-    $("customer-login")?.classList.remove("hidden");
-    $("customer-dashboard")?.classList.add("hidden");
+    $("login-section").classList.remove("hidden");
+    $("customer-dashboard").classList.add("hidden");
+    $("logout-button").classList.add("hidden");
     return;
   }
 
@@ -38,36 +38,45 @@ async function startPortal() {
   if (!profile) {
     await db.auth.signOut();
     currentUser = null;
-    throw new Error(
-      "Your customer profile is not ready. Please contact support."
-    );
+    throw new Error("Customer profile not found.");
   }
 
-  $("customer-login")?.classList.add("hidden");
-  $("customer-dashboard")?.classList.remove("hidden");
+  $("login-section").classList.add("hidden");
+  $("customer-dashboard").classList.remove("hidden");
+  $("logout-button").classList.remove("hidden");
 
-  if ($("customer-name")) {
-    $("customer-name").textContent =
-      profile.full_name || currentUser.email;
-  }
+  $("customer-name").textContent =
+    profile.full_name || currentUser.email;
 
-  if ($("customer-email")) {
-    $("customer-email").textContent =
-      profile.email || currentUser.email;
-  }
+  $("customer-email").textContent =
+    profile.email || currentUser.email;
+
+  $("profile-name").textContent =
+    "Name: " + (profile.full_name || "—");
+
+  $("profile-email").textContent =
+    "Email: " + (profile.email || currentUser.email);
+
+  $("profile-status").textContent =
+    "Status: " + (profile.account_status || "active");
+
+  $("account-status").textContent =
+    "Account status: " + (profile.account_status || "active");
 
   await loadRequests();
 }
 
 async function loadRequests() {
-  const sections = [
-    ["deposit_requests", "user_id", "deposit-list", "deposit-count"],
-    ["withdrawal_requests", "user_id", "withdrawal-list", "withdrawal-count"],
-    ["transfer_requests", "sender_id", "transfer-list", "transfer-count"],
-    ["support_messages", "user_id", "support-list", "support-count"]
+  const tables = [
+    ["deposit_requests", "user_id"],
+    ["withdrawal_requests", "user_id"],
+    ["transfer_requests", "sender_id"],
+    ["support_messages", "user_id"]
   ];
 
-  for (const [table, ownerColumn, listId, countId] of sections) {
+  let allRecords = [];
+
+  for (const [table, ownerColumn] of tables) {
     const { data, error } = await db
       .from(table)
       .select("*")
@@ -76,38 +85,78 @@ async function loadRequests() {
 
     if (error) throw error;
 
-    if ($(countId)) {
-      $(countId).textContent = data.length;
+    allRecords = allRecords.concat(
+      data.map((item) => ({ ...item, requestType: table }))
+    );
+
+    if (table === "deposit_requests") {
+      $("deposit-total").textContent = data.length;
     }
 
-    const list = $(listId);
-    if (!list) continue;
-
-    list.replaceChildren();
-
-    if (!data.length) {
-      const empty = document.createElement("p");
-      empty.textContent = "No requests yet.";
-      list.appendChild(empty);
+    if (table === "withdrawal_requests") {
+      $("withdrawal-total").textContent = data.length;
     }
 
-    data.forEach((item) => {
-      const row = document.createElement("p");
-
-      row.textContent = item.amount !== undefined
-        ? `${item.amount} ${item.currency} — ${item.status}`
-        : `${item.message} — ${item.status}`;
-
-      list.appendChild(row);
-    });
+    if (table === "transfer_requests") {
+      $("transfer-total").textContent = data.length;
+    }
   }
+
+  const history = $("request-history");
+  history.replaceChildren();
+
+  if (!allRecords.length) {
+    const empty = document.createElement("p");
+    empty.textContent = "No requests yet.";
+    history.appendChild(empty);
+    return;
+  }
+
+  const table = document.createElement("table");
+  const header = document.createElement("tr");
+
+  ["Type", "Details", "Status", "Date"].forEach((heading) => {
+    const th = document.createElement("th");
+    th.textContent = heading;
+    header.appendChild(th);
+  });
+
+  table.appendChild(header);
+
+  allRecords.forEach((item) => {
+    const row = document.createElement("tr");
+
+    const type = item.requestType.replace("_requests", "");
+
+    let details = item.message || item.reference ||
+      item.recipient_reference || "Request";
+
+    if (item.amount !== undefined) {
+      details = `${item.amount} ${item.currency}`;
+    }
+
+    [
+      type,
+      details,
+      item.status,
+      new Date(item.created_at).toLocaleDateString()
+    ].forEach((value) => {
+      const cell = document.createElement("td");
+      cell.textContent = value || "—";
+      row.appendChild(cell);
+    });
+
+    table.appendChild(row);
+  });
+
+  history.appendChild(table);
 }
 
-async function submitForm(event, table, ownerColumn, messageId) {
+async function submitRequest(event, tableName, ownerColumn) {
   event.preventDefault();
 
   if (!currentUser) {
-    message(messageId, "Please sign in first.", true);
+    showMessage("dashboard-message", "Please sign in first.", true);
     return;
   }
 
@@ -115,83 +164,102 @@ async function submitForm(event, table, ownerColumn, messageId) {
   const values = Object.fromEntries(new FormData(form).entries());
 
   const record = {
-    ...values,
     [ownerColumn]: currentUser.id
   };
 
-  if (table !== "support_messages") {
+  if (tableName === "deposit_requests" ||
+      tableName === "withdrawal_requests") {
     record.amount = Number(values.amount);
+    record.currency = values.currency;
+    record.reference = values.reference || null;
     record.status = "pending";
-  } else {
+  }
+
+  if (tableName === "transfer_requests") {
+    record.amount = Number(values.amount);
+    record.currency = values.currency;
+    record.recipient_reference = values.recipient_reference;
+    record.status = "pending";
+  }
+
+  if (tableName === "support_messages") {
+    record.message = values.message;
     record.status = "open";
   }
 
-  const { error } = await db.from(table).insert(record);
+  const { error } = await db
+    .from(tableName)
+    .insert(record);
 
   if (error) {
-    message(messageId, error.message, true);
+    showMessage("dashboard-message", error.message, true);
     return;
   }
 
   form.reset();
-  message(messageId, "Your request has been submitted.");
+  showMessage("dashboard-message", "Your request has been submitted.");
+
   await loadRequests();
 }
 
-$("login-form")?.addEventListener("submit", async (event) => {
+$("login-form").addEventListener("submit", async (event) => {
   event.preventDefault();
 
   const { error } = await db.auth.signInWithPassword({
-    email: $("login-email").value.trim(),
-    password: $("login-password").value
+    email: $("email").value.trim(),
+    password: $("password").value
   });
 
   if (error) {
-    message("login-message", error.message, true);
+    showMessage("login-message", error.message, true);
     return;
   }
 
   try {
     await startPortal();
   } catch (err) {
-    message("login-message", err.message, true);
+    showMessage("login-message", err.message, true);
   }
 });
 
-$("logout-button")?.addEventListener("click", async () => {
+$("logout-button").addEventListener("click", async () => {
   await db.auth.signOut();
   currentUser = null;
-  $("customer-dashboard")?.classList.add("hidden");
-  $("customer-login")?.classList.remove("hidden");
+  await startPortal();
 });
 
-$("deposit-form")?.addEventListener("submit", (event) =>
-  submitForm(event, "deposit_requests", "user_id", "deposit-message")
+$("deposit-form").addEventListener("submit", (event) =>
+  submitRequest(event, "deposit_requests", "user_id")
 );
 
-$("withdrawal-form")?.addEventListener("submit", (event) =>
-  submitForm(event, "withdrawal_requests", "user_id", "withdrawal-message")
+$("withdrawal-form").addEventListener("submit", (event) =>
+  submitRequest(event, "withdrawal_requests", "user_id")
 );
 
-$("transfer-form")?.addEventListener("submit", (event) =>
-  submitForm(event, "transfer_requests", "sender_id", "transfer-message")
+$("transfer-form").addEventListener("submit", (event) =>
+  submitRequest(event, "transfer_requests", "sender_id")
 );
 
-$("support-form")?.addEventListener("submit", (event) =>
-  submitForm(event, "support_messages", "user_id", "support-message")
+$("support-form").addEventListener("submit", (event) =>
+  submitRequest(event, "support_messages", "user_id")
 );
 
-document.querySelectorAll("[data-customer-view]").forEach((button) => {
+document.querySelectorAll("[data-section]").forEach((button) => {
   button.addEventListener("click", () => {
-    document.querySelectorAll("[data-customer-section]").forEach((section) => {
+    document.querySelectorAll(".customer-section").forEach((section) => {
       section.classList.add("hidden");
     });
 
-    $(`section-${button.dataset.customerView}`)?.classList.remove("hidden");
+    document.querySelectorAll(".tab").forEach((tab) => {
+      tab.classList.remove("active");
+    });
+
+    $(button.dataset.section).classList.remove("hidden");
+    button.classList.add("active");
   });
 });
 
 startPortal().catch((error) => {
   console.error(error);
-  message("login-message", error.message, true);
+  showMessage("login-message", error.message, true);
 });
