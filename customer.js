@@ -21,7 +21,145 @@ function showMessage(id, message, error = false) {
   element.style.color = error ? "#b42318" : "#16804a";
 }
 
-// Login and load customer portal
+// Format USDT balance
+function formatUSDT(amount) {
+  return Number(amount).toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 8
+  });
+}
+
+// Display customer-friendly request statuses
+function displayStatus(status) {
+  const labels = {
+    pending: "Pending",
+    approved: "Completed",
+    completed: "Completed",
+    rejected: "Rejected",
+    open: "Pending",
+    in_progress: "Pending",
+    closed: "Completed"
+  };
+
+  return labels[String(status || "").toLowerCase()] || status || "—";
+}
+
+// Load customer balance and account transactions
+async function loadAccount() {
+  if (!currentUser) return;
+
+  $("balance-amount").textContent = "Loading...";
+
+  const { data: account, error } = await db
+    .from("customer_accounts")
+    .select("balance, currency, updated_at")
+    .eq("user_id", currentUser.id)
+    .maybeSingle();
+
+  if (error) {
+    console.error("ACCOUNT ERROR:", error);
+
+    $("balance-amount").textContent = "Unavailable";
+    $("balance-updated").textContent =
+      "Could not load your account balance.";
+
+    throw new Error(
+      "Could not load account balance: " + error.message
+    );
+  }
+
+  if (!account) {
+    $("balance-amount").textContent = "Account not found";
+    $("balance-updated").textContent =
+      "Please contact customer support.";
+
+    throw new Error("Your customer account record was not found.");
+  }
+
+  $("balance-amount").textContent =
+    account.currency + " " + formatUSDT(account.balance);
+
+  $("balance-updated").textContent =
+    "Last updated: " +
+    new Date(account.updated_at).toLocaleString();
+
+  await loadAccountTransactions();
+}
+
+// Load recent ledger transactions
+async function loadAccountTransactions() {
+  if (!currentUser) return;
+
+  const container = $("account-transactions");
+
+  const { data, error } = await db
+    .from("account_transactions")
+    .select("transaction_type, amount, currency, reference, description, created_at")
+    .eq("user_id", currentUser.id)
+    .order("created_at", { ascending: false })
+    .limit(10);
+
+  if (error) {
+    console.error("TRANSACTION HISTORY ERROR:", error);
+
+    container.textContent =
+      "Could not load transaction history: " + error.message;
+
+    return;
+  }
+
+  container.replaceChildren();
+
+  if (!data || data.length === 0) {
+    const empty = document.createElement("p");
+    empty.textContent = "No account transactions yet.";
+    container.appendChild(empty);
+    return;
+  }
+
+  const table = document.createElement("table");
+  const header = document.createElement("tr");
+
+  ["Type", "Amount", "Description", "Date"].forEach((heading) => {
+    const th = document.createElement("th");
+    th.textContent = heading;
+    header.appendChild(th);
+  });
+
+  table.appendChild(header);
+
+  data.forEach((item) => {
+    const row = document.createElement("tr");
+
+    const isCredit =
+      String(item.transaction_type).toLowerCase() === "credit";
+
+    const amount =
+      (isCredit ? "+" : "-") +
+      item.currency + " " +
+      formatUSDT(item.amount);
+
+    const description =
+      item.description || item.reference || "Account transaction";
+
+    [
+      isCredit ? "Credit" : "Debit",
+      amount,
+      description,
+      new Date(item.created_at).toLocaleString()
+    ].forEach((value) => {
+      const cell = document.createElement("td");
+      cell.textContent = value || "—";
+      row.appendChild(cell);
+    });
+
+    table.appendChild(row);
+  });
+
+  container.appendChild(table);
+}
+
+// Load customer profile and portal
 async function startPortal() {
   const { data, error } = await db.auth.getSession();
 
@@ -38,7 +176,6 @@ async function startPortal() {
 
   console.log("VANTIQ: Signed-in user:", currentUser.id);
 
-  // Load customer profile
   const { data: profile, error: profileError } = await db
     .from("customer_profiles")
     .select("*")
@@ -47,6 +184,7 @@ async function startPortal() {
 
   if (profileError) {
     console.error("PROFILE ERROR:", profileError);
+
     throw new Error(
       "Could not load customer profile: " + profileError.message
     );
@@ -80,6 +218,7 @@ async function startPortal() {
   $("account-status").textContent =
     "Account status: " + (profile.account_status || "active");
 
+  await loadAccount();
   await loadRequests();
 }
 
@@ -105,6 +244,7 @@ async function loadRequests() {
 
     if (error) {
       console.error("REQUEST LOAD ERROR:", tableName, error);
+
       throw new Error(
         "Could not load " + tableName + ": " + error.message
       );
@@ -130,7 +270,6 @@ async function loadRequests() {
     }
   }
 
-  // Display request history
   const history = $("request-history");
 
   history.replaceChildren();
@@ -171,7 +310,7 @@ async function loadRequests() {
     [
       type,
       details,
-      item.status,
+      displayStatus(item.status),
       new Date(item.created_at).toLocaleDateString()
     ].forEach((value) => {
       const cell = document.createElement("td");
@@ -199,6 +338,7 @@ async function submitRequest(event, tableName, ownerColumn) {
   }
 
   const form = event.currentTarget;
+
   const values = Object.fromEntries(
     new FormData(form).entries()
   );
@@ -256,6 +396,7 @@ async function submitRequest(event, tableName, ownerColumn) {
     await loadRequests();
   } catch (error) {
     console.error(error);
+
     showMessage(
       "dashboard-message",
       "Request saved, but history could not refresh: " +
@@ -269,11 +410,12 @@ async function submitRequest(event, tableName, ownerColumn) {
 $("login-form").addEventListener("submit", async (event) => {
   event.preventDefault();
 
+  const loginButton = $("login-button");
+  loginButton.disabled = true;
+
   showMessage("login-message", "Signing in...");
 
-  console.log("VANTIQ: Login started");
-
-  const { data, error } = await db.auth.signInWithPassword({
+  const { error } = await db.auth.signInWithPassword({
     email: $("email").value.trim(),
     password: $("password").value
   });
@@ -287,13 +429,9 @@ $("login-form").addEventListener("submit", async (event) => {
       true
     );
 
+    loginButton.disabled = false;
     return;
   }
-
-  console.log(
-    "VANTIQ: Login successful",
-    data.user.id
-  );
 
   try {
     await startPortal();
@@ -307,6 +445,8 @@ $("login-form").addEventListener("submit", async (event) => {
       "Portal error: " + err.message,
       true
     );
+  } finally {
+    loginButton.disabled = false;
   }
 });
 
@@ -316,7 +456,13 @@ $("logout-button").addEventListener("click", async () => {
 
   if (error) {
     console.error("LOGOUT ERROR:", error);
-    showMessage("dashboard-message", error.message, true);
+
+    showMessage(
+      "dashboard-message",
+      error.message,
+      true
+    );
+
     return;
   }
 
