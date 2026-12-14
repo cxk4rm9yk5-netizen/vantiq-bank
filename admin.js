@@ -30,7 +30,7 @@ const dashboardMessage = document.getElementById("dashboard-message");
 
 const allowedStatuses = {
   deposit_requests: ["rejected"],
-  withdrawal_requests: ["approved", "rejected"],
+  withdrawal_requests: [],
   transfer_requests: ["approved", "rejected"],
   support_messages: ["in_progress", "closed"]
 };
@@ -515,59 +515,82 @@ function renderRequests(tableName, containerId, rows, columns) {
       </thead>
 
       <tbody>
-        ${rows.map(row => `
-          <tr>
-            ${columns.map(column => {
-              const value =
-                column.key === "user_id" ||
-                column.key === "sender_id"
-                  ? customerName(row[column.key])
-                  : row[column.key];
+        ${rows.map(row => {
+          let actions = "No actions";
 
-              return `<td>${escapeHTML(value ?? "—")}</td>`;
-            }).join("")}
+          if (
+            tableName === "withdrawal_requests" &&
+            row.status === "pending"
+          ) {
+            actions = `
+              <button class="action"
+                data-withdrawal-action="complete"
+                data-id="${escapeHTML(row.id)}">
+                Complete
+              </button>
 
-            <td>${escapeHTML(statusLabel(row.status))}</td>
+              <button class="action reject"
+                data-withdrawal-action="reject"
+                data-id="${escapeHTML(row.id)}">
+                Reject &amp; refund
+              </button>
+            `;
+          } else if (
+            tableName === "deposit_requests" &&
+            row.status === "pending"
+          ) {
+            actions = `
+              <button class="action"
+                data-complete-deposit="${escapeHTML(row.id)}">
+                Complete &amp; credit
+              </button>
 
-            <td>${escapeHTML(formatDate(row.created_at))}</td>
+              <button class="action reject"
+                data-table="${tableName}"
+                data-id="${escapeHTML(row.id)}"
+                data-status="rejected">
+                Reject
+              </button>
+            `;
+          } else {
+            actions = (allowedStatuses[tableName] || [])
+              .filter(status => status !== row.status)
+              .map(status => `
+                <button class="action ${status === "rejected" ? "reject" : ""}"
+                  data-table="${tableName}"
+                  data-id="${escapeHTML(row.id)}"
+                  data-status="${status}">
+                  ${
+                    status === "approved"
+                      ? "Complete"
+                      : status === "rejected"
+                        ? "Reject"
+                        : status.replace("_", " ")
+                  }
+                </button>
+              `).join("") || "No actions";
+          }
 
-            <td>
-              ${
-                tableName === "deposit_requests" &&
-                row.status === "pending"
-                  ? `
-                    <button class="action"
-                      data-complete-deposit="${escapeHTML(row.id)}">
-                      Complete &amp; credit
-                    </button>
+          return `
+            <tr>
+              ${columns.map(column => {
+                const value =
+                  column.key === "user_id" ||
+                  column.key === "sender_id"
+                    ? customerName(row[column.key])
+                    : row[column.key];
 
-                    <button class="action reject"
-                      data-table="${tableName}"
-                      data-id="${escapeHTML(row.id)}"
-                      data-status="rejected">
-                      Reject
-                    </button>
-                  `
-                  : (allowedStatuses[tableName] || [])
-                      .filter(status => status !== row.status)
-                      .map(status => `
-                        <button class="action ${status === "rejected" ? "reject" : ""}"
-                          data-table="${tableName}"
-                          data-id="${escapeHTML(row.id)}"
-                          data-status="${status}">
-                          ${
-                            status === "approved"
-                              ? "Complete"
-                              : status === "rejected"
-                                ? "Reject"
-                                : status.replace("_", " ")
-                          }
-                        </button>
-                      `).join("") || "No actions"
-              }
-            </td>
-          </tr>
-        `).join("")}
+                return `<td>${escapeHTML(value ?? "—")}</td>`;
+              }).join("")}
+
+              <td>${escapeHTML(statusLabel(row.status))}</td>
+
+              <td>${escapeHTML(formatDate(row.created_at))}</td>
+
+              <td>${actions}</td>
+            </tr>
+          `;
+        }).join("")}
       </tbody>
     </table>
   `;
@@ -708,6 +731,80 @@ async function loadDashboard() {
 // ============================================
 
 document.addEventListener("click", async event => {
+
+  // ==========================================
+  // COMPLETE OR REJECT WITHDRAWAL
+  // ==========================================
+
+  const withdrawalButton = event.target.closest(
+    "button[data-withdrawal-action]"
+  );
+
+  if (withdrawalButton) {
+    const requestId = withdrawalButton.dataset.id;
+    const action = withdrawalButton.dataset.withdrawalAction;
+
+    const withdrawal = null;
+
+    if (action === "complete") {
+      const confirmed = confirm(
+        "Have you actually sent the payment to the customer's bank account? Only confirm if payment has been sent. This action will mark the withdrawal Completed."
+      );
+
+      if (!confirmed) return;
+
+    } else if (action === "reject") {
+      const confirmed = confirm(
+        "Reject this withdrawal? The reserved amount will automatically be refunded to the customer's account."
+      );
+
+      if (!confirmed) return;
+
+    } else {
+      showDashboardMessage("Invalid withdrawal action.");
+      return;
+    }
+
+    withdrawalButton.disabled = true;
+
+    showDashboardMessage(
+      action === "complete"
+        ? "Completing withdrawal..."
+        : "Rejecting withdrawal and processing refund..."
+    );
+
+    try {
+      const functionName =
+        action === "complete"
+          ? "admin_complete_withdrawal"
+          : "admin_reject_withdrawal";
+
+      const { error } = await client.rpc(functionName, {
+        p_request_id: requestId
+      });
+
+      if (error) throw error;
+
+      showDashboardMessage(
+        action === "complete"
+          ? "Withdrawal marked Completed. No additional balance deduction was made."
+          : "Withdrawal rejected. The reserved amount has been refunded to the customer."
+      );
+
+      await loadDashboard();
+
+    } catch (error) {
+      console.error("Withdrawal processing error:", error);
+
+      showDashboardMessage(
+        "Withdrawal error: " + error.message
+      );
+
+      withdrawalButton.disabled = false;
+    }
+
+    return;
+  }
 
   // ==========================================
   // CONVERT CUSTOMER USDT TO AUD
@@ -864,7 +961,7 @@ document.addEventListener("click", async event => {
   }
 
   // ==========================================
-  // UPDATE REQUEST STATUS
+  // UPDATE OTHER REQUEST STATUSES
   // ==========================================
 
   const statusButton = event.target.closest(
