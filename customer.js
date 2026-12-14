@@ -209,6 +209,7 @@ async function loadRequests() {
 
   const results = await Promise.all(tables.map(async (item) => {
     const userColumn = item.userColumn || "user_id";
+
     const { data, error } = await db
       .from(item.table)
       .select("id, amount, currency, status, created_at")
@@ -242,12 +243,14 @@ async function loadRequests() {
       ? status
       : "";
 
+    const displayStatus = status.charAt(0).toUpperCase() + status.slice(1);
+
     return `
       <tr>
         <td>${escapeHtml(formatDate(request.created_at))}</td>
         <td>${escapeHtml(request.requestType)}</td>
         <td>${escapeHtml(formatAmount(request.amount, request.currency))}</td>
-        <td><span class="status ${statusClass}">${escapeHtml(request.status || "Pending")}</span></td>
+        <td><span class="status ${statusClass}">${escapeHtml(displayStatus)}</span></td>
       </tr>
     `;
   }).join("");
@@ -257,6 +260,7 @@ async function refreshDashboard() {
   if (!currentUser) return;
 
   const button = $("refresh-balance");
+
   if (button) {
     button.disabled = true;
     button.textContent = "Refreshing...";
@@ -270,6 +274,7 @@ async function refreshDashboard() {
     ]);
   } catch (error) {
     console.error(error);
+
     if ($("balance-updated")) {
       $("balance-updated").textContent = "Could not refresh account details.";
     }
@@ -308,7 +313,12 @@ async function submitDeposit(event) {
     if (error) throw error;
 
     $("deposit-form").reset();
-    showMessage("deposit-message", "Your deposit request has been submitted. It will be credited only after verification.");
+
+    showMessage(
+      "deposit-message",
+      "Your deposit request has been submitted. It will be credited only after verification."
+    );
+
     await loadRequests();
   } catch (error) {
     console.error(error);
@@ -318,15 +328,33 @@ async function submitDeposit(event) {
   }
 }
 
+// SECURE BANK WITHDRAWAL SUBMISSION
 async function submitWithdrawal(event) {
   event.preventDefault();
 
   const amount = Number($("withdrawal-amount").value);
   const currency = $("withdrawal-currency").value;
-  const details = $("withdrawal-details").value.trim();
 
-  if (!Number.isFinite(amount) || amount <= 0 || !details) {
-    showMessage("withdrawal-message", "Enter a valid amount and withdrawal details.", true);
+  const bankName = $("withdrawal-bank-name").value.trim();
+  const bankCountry = $("withdrawal-bank-country").value.trim();
+  const accountHolder = $("withdrawal-account-holder").value.trim();
+  const accountNumber = $("withdrawal-account-number").value.trim();
+  const routingNumber = $("withdrawal-routing-number").value.trim();
+  const swiftBic = $("withdrawal-swift").value.trim();
+
+  if (
+    !Number.isFinite(amount) ||
+    amount <= 0 ||
+    !bankName ||
+    !bankCountry ||
+    !accountHolder ||
+    !accountNumber
+  ) {
+    showMessage(
+      "withdrawal-message",
+      "Please complete all required bank details and enter a valid amount.",
+      true
+    );
     return;
   }
 
@@ -334,22 +362,36 @@ async function submitWithdrawal(event) {
   if (button) button.disabled = true;
 
   try {
-    const { error } = await db.from("withdrawal_requests").insert({
-      user_id: currentUser.id,
-      amount,
-      currency,
-      reference: details,
-      status: "Pending"
+    const { data, error } = await db.rpc("customer_submit_withdrawal", {
+      p_amount: amount,
+      p_currency: currency,
+      p_bank_name: bankName,
+      p_bank_country: bankCountry,
+      p_account_holder_name: accountHolder,
+      p_account_number: accountNumber,
+      p_routing_number: routingNumber || null,
+      p_swift_bic: swiftBic || null
     });
 
     if (error) throw error;
+    if (!data) throw new Error("The withdrawal request was not confirmed.");
 
     $("withdrawal-form").reset();
-    showMessage("withdrawal-message", "Your withdrawal request has been submitted and is Pending.");
-    await loadRequests();
+
+    showMessage(
+      "withdrawal-message",
+      "Your withdrawal request has been submitted. The amount has been reserved and your request is Pending."
+    );
+
+    await refreshDashboard();
   } catch (error) {
-    console.error(error);
-    showMessage("withdrawal-message", error.message || "Could not submit your withdrawal request.", true);
+    console.error("Withdrawal submission:", error);
+
+    showMessage(
+      "withdrawal-message",
+      error.message || "Could not submit your withdrawal request.",
+      true
+    );
   } finally {
     if (button) button.disabled = false;
   }
@@ -400,9 +442,19 @@ async function submitTransfer(event, transferType) {
     const swift = $("international-swift").value.trim();
     const description = $("international-description").value.trim();
 
-    if (!recipient || !recipientCountry || !bank || !bankCountry || !swift ||
-        (!accountNumber && !iban)) {
-      showMessage("international-transfer-message", "Complete the required details, including an account number or IBAN.", true);
+    if (
+      !recipient ||
+      !recipientCountry ||
+      !bank ||
+      !bankCountry ||
+      !swift ||
+      (!accountNumber && !iban)
+    ) {
+      showMessage(
+        "international-transfer-message",
+        "Complete the required details, including an account number or IBAN.",
+        true
+      );
       return;
     }
 
@@ -434,13 +486,16 @@ async function submitTransfer(event, transferType) {
     if (error) throw error;
 
     $(isLocal ? "local-transfer-form" : "international-transfer-form").reset();
+
     showMessage(
       `${prefix}-transfer-message`,
       "Your transfer request has been submitted and is Pending. This does not mean the money has been sent."
     );
+
     await loadRequests();
   } catch (error) {
     console.error(error);
+
     showMessage(
       `${prefix}-transfer-message`,
       error.message || "Could not submit your transfer request.",
@@ -455,6 +510,7 @@ async function submitSupport(event) {
   event.preventDefault();
 
   const message = $("support-message").value.trim();
+
   if (!message) {
     showMessage("support-feedback", "Please enter a message.", true);
     return;
@@ -513,7 +569,9 @@ async function handleLogin(event) {
 
   try {
     const { data, error } = await db.auth.signInWithPassword({ email, password });
+
     if (error) throw error;
+
     await startPortal(data.session);
   } catch (error) {
     console.error(error);
@@ -528,6 +586,7 @@ async function handleLogin(event) {
 
 async function logout() {
   const { error } = await db.auth.signOut();
+
   if (error) {
     alert(error.message);
     return;
@@ -536,6 +595,7 @@ async function logout() {
   currentUser = null;
   customerProfile = null;
   customerAccount = null;
+
   showLogin();
   $("login-form")?.reset();
   navigateTo("home");
@@ -545,6 +605,7 @@ function setupNavigation() {
   $("menu-toggle")?.addEventListener("click", () => {
     const panel = $("menu-panel");
     panel.classList.toggle("hidden");
+
     $("menu-toggle").setAttribute(
       "aria-expanded",
       String(!panel.classList.contains("hidden"))
@@ -567,6 +628,7 @@ function setupNavigation() {
 
   $("back-button")?.addEventListener("click", () => {
     const visible = document.querySelector(".dashboard-section:not(.hidden)");
+
     if (visible && visible.id !== "home-section") {
       navigateTo("home");
     } else if (window.history.length > 1) {
@@ -579,6 +641,7 @@ function setupNavigation() {
   document.addEventListener("click", (event) => {
     const panel = $("menu-panel");
     const toggle = $("menu-toggle");
+
     if (
       panel &&
       !panel.classList.contains("hidden") &&
@@ -595,12 +658,15 @@ function setupForms() {
   $("login-form")?.addEventListener("submit", handleLogin);
   $("deposit-form")?.addEventListener("submit", submitDeposit);
   $("withdrawal-form")?.addEventListener("submit", submitWithdrawal);
+
   $("local-transfer-form")?.addEventListener("submit", (event) =>
     submitTransfer(event, "local")
   );
+
   $("international-transfer-form")?.addEventListener("submit", (event) =>
     submitTransfer(event, "international")
   );
+
   $("support-form")?.addEventListener("submit", submitSupport);
   $("refresh-balance")?.addEventListener("click", refreshDashboard);
 }
@@ -609,6 +675,7 @@ async function initializePortal() {
   setupNavigation();
   setupForms();
   updateDashboardClock();
+
   window.setInterval(updateDashboardClock, 1000);
 
   const { data, error } = await db.auth.getSession();
