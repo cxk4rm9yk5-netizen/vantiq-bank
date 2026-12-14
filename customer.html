@@ -120,7 +120,14 @@
       font-size: 14px;
     }
 
-    .balance-card .muted { color: #c6d2e2; }
+    .balance-card .muted {
+      color: #c6d2e2;
+    }
+
+    .balance-amount {
+      font-size: 34px;
+      overflow-wrap: anywhere;
+    }
 
     .grid {
       display: grid;
@@ -153,6 +160,7 @@
 
     @media(max-width: 600px) {
       main { margin: 20px auto; }
+      .balance-amount { font-size: 27px; }
     }
   </style>
 </head>
@@ -201,10 +209,12 @@
     </div>
 
     <div class="balance-card">
-      <p class="muted">ACCOUNT OVERVIEW</p>
-      <h2>Account information</h2>
-      <p class="muted">
-        Your account information and submitted requests appear below.
+      <p class="muted">AVAILABLE BALANCE</p>
+      <h2 id="balance-amount" class="balance-amount">
+        Loading balance...
+      </h2>
+      <p class="muted" id="balance-updated">
+        Your current account balance
       </p>
     </div>
 
@@ -220,15 +230,18 @@
     <p id="dashboard-message" class="status" aria-live="polite"></p>
 
     <section id="home" class="customer-section">
+
       <div class="grid">
         <div class="card">
           <p class="muted">Deposit requests</p>
           <h2 id="deposit-total">0</h2>
         </div>
+
         <div class="card">
           <p class="muted">Withdrawal requests</p>
           <h2 id="withdrawal-total">0</h2>
         </div>
+
         <div class="card">
           <p class="muted">Transfer requests</p>
           <h2 id="transfer-total">0</h2>
@@ -241,11 +254,20 @@
         <p id="profile-email">Email: —</p>
         <p id="profile-status">Status: —</p>
       </div>
+
+      <div class="card">
+        <h3>Recent account transactions</h3>
+        <div id="account-transactions" class="table-wrap">
+          <p>Loading transactions...</p>
+        </div>
+      </div>
+
     </section>
 
     <section id="deposit" class="customer-section hidden">
       <div class="card">
         <h2>Deposit request</h2>
+
         <form id="deposit-form">
           <label>Amount</label>
           <input name="amount" type="number" min="0.01" step="0.01" required>
@@ -260,7 +282,9 @@
           <input name="reference" maxlength="120"
             placeholder="Reference information">
 
-          <button class="primary" type="submit">Submit deposit request</button>
+          <button class="primary" type="submit">
+            Submit deposit request
+          </button>
         </form>
       </div>
     </section>
@@ -268,6 +292,7 @@
     <section id="withdraw" class="customer-section hidden">
       <div class="card">
         <h2>Withdrawal request</h2>
+
         <form id="withdrawal-form">
           <label>Amount</label>
           <input name="amount" type="number" min="0.01" step="0.01" required>
@@ -282,7 +307,9 @@
           <input name="reference" maxlength="120"
             placeholder="Reference only; never enter passwords or private keys">
 
-          <button class="primary" type="submit">Submit withdrawal request</button>
+          <button class="primary" type="submit">
+            Submit withdrawal request
+          </button>
         </form>
       </div>
     </section>
@@ -290,6 +317,7 @@
     <section id="transfer" class="customer-section hidden">
       <div class="card">
         <h2>Transfer request</h2>
+
         <form id="transfer-form">
           <label>Recipient reference</label>
           <input name="recipient_reference" maxlength="120" required>
@@ -303,7 +331,9 @@
             <option value="USDT">USDT</option>
           </select>
 
-          <button class="primary" type="submit">Submit transfer request</button>
+          <button class="primary" type="submit">
+            Submit transfer request
+          </button>
         </form>
       </div>
     </section>
@@ -320,10 +350,14 @@
     <section id="support" class="customer-section hidden">
       <div class="card">
         <h2>Customer support</h2>
+
         <form id="support-form">
           <textarea name="message" rows="5" maxlength="3000"
             placeholder="How can we help you?" required></textarea>
-          <button class="primary" type="submit">Send message</button>
+
+          <button class="primary" type="submit">
+            Send message
+          </button>
         </form>
       </div>
     </section>
