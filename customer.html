@@ -296,6 +296,7 @@
     }
 
     .section h2 { margin: 0 0 6px; color: var(--navy); font-size: 20px; }
+    .section h3 { margin: 18px 0 10px; color: var(--navy); font-size: 16px; }
     .section-intro { color: var(--muted); font-size: 14px; margin: 0 0 18px; }
     .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 15px; }
     .form-grid .wide { grid-column: 1 / -1; }
@@ -376,7 +377,8 @@
       </div>
 
       <div class="topbar-right">
-        <button type="button" class="top-btn menu-toggle" id="menu-toggle" aria-label="Open navigation menu" aria-expanded="false">☰</button>
+        <button type="button" class="top-btn menu-toggle" id="menu-toggle"
+                aria-label="Open navigation menu" aria-expanded="false">☰</button>
       </div>
 
       <nav id="menu-panel" class="menu-panel hidden" aria-label="Dashboard navigation">
@@ -487,90 +489,116 @@
       <section id="withdrawal-section" class="section dashboard-section hidden">
         <h2>Bank Withdrawal</h2>
         <p class="section-intro">
-          Enter the bank account where you want to receive your withdrawal.
-          Your request reserves the funds. Payment is not sent automatically.
+          Choose the type of bank account receiving your withdrawal and enter
+          the correct bank details. Your request reserves the funds; payment
+          is not sent automatically.
         </p>
 
         <form id="withdrawal-form">
+
+          <div class="field">
+            <label for="withdrawal-type">Withdrawal destination</label>
+            <select id="withdrawal-type" required>
+              <option value="">Choose withdrawal type</option>
+              <option value="local">Local Bank</option>
+              <option value="international">International Bank</option>
+            </select>
+          </div>
+
+          <!-- LOCAL BANK DETAILS -->
+          <div id="withdrawal-local-fields" class="hidden">
+            <h3>Local Bank Details</h3>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="withdrawal-local-country">Country</label>
+                <input id="withdrawal-local-country" type="text"
+                       maxlength="100" placeholder="Enter country">
+              </div>
+
+              <div class="field">
+                <label for="withdrawal-local-bank">Bank name</label>
+                <input id="withdrawal-local-bank" type="text"
+                       maxlength="150" placeholder="Enter any bank name">
+              </div>
+
+              <div class="field">
+                <label for="withdrawal-local-holder">Account holder's full name</label>
+                <input id="withdrawal-local-holder" type="text"
+                       maxlength="150" placeholder="Full name">
+              </div>
+
+              <div class="field">
+                <label for="withdrawal-local-account">Account number</label>
+                <input id="withdrawal-local-account" type="text"
+                       maxlength="60" placeholder="Account number">
+              </div>
+
+              <div class="field wide">
+                <label for="withdrawal-local-code">Local bank code</label>
+                <input id="withdrawal-local-code" type="text"
+                       maxlength="40"
+                       placeholder="BSB, routing number, sort code, etc.">
+              </div>
+            </div>
+          </div>
+
+          <!-- INTERNATIONAL BANK DETAILS -->
+          <div id="withdrawal-international-fields" class="hidden">
+            <h3>International Bank Details</h3>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="withdrawal-int-country">Destination country</label>
+                <input id="withdrawal-int-country" type="text"
+                       maxlength="100" placeholder="Enter destination country">
+              </div>
+
+              <div class="field">
+                <label for="withdrawal-int-bank">Bank name</label>
+                <input id="withdrawal-int-bank" type="text"
+                       maxlength="150" placeholder="Enter any bank name">
+              </div>
+
+              <div class="field">
+                <label for="withdrawal-int-holder">Account holder's full name</label>
+                <input id="withdrawal-int-holder" type="text"
+                       maxlength="150" placeholder="Full name">
+              </div>
+
+              <div class="field">
+                <label for="withdrawal-int-account">Account number</label>
+                <input id="withdrawal-int-account" type="text"
+                       maxlength="60" placeholder="Account number (if applicable)">
+              </div>
+
+              <div class="field">
+                <label for="withdrawal-int-iban">IBAN</label>
+                <input id="withdrawal-int-iban" type="text"
+                       maxlength="60" placeholder="IBAN (if applicable)">
+              </div>
+
+              <div class="field">
+                <label for="withdrawal-int-swift">SWIFT / BIC code</label>
+                <input id="withdrawal-int-swift" type="text"
+                       maxlength="20" placeholder="SWIFT / BIC code">
+              </div>
+
+              <div class="field wide">
+                <label for="withdrawal-int-address">Bank address (optional)</label>
+                <textarea id="withdrawal-int-address" rows="2"
+                          maxlength="300"
+                          placeholder="Enter bank address if required"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <!-- WITHDRAWAL AMOUNT -->
           <div class="form-grid">
-
-            <div class="field">
-              <label for="withdrawal-bank-name">Bank name</label>
-              <input
-                id="withdrawal-bank-name"
-                type="text"
-                maxlength="150"
-                required
-                placeholder="Enter bank name"
-                autocomplete="off"
-              >
-            </div>
-
-            <div class="field">
-              <label for="withdrawal-bank-country">Bank country</label>
-              <input
-                id="withdrawal-bank-country"
-                type="text"
-                maxlength="100"
-                required
-                placeholder="Enter country"
-                autocomplete="country-name"
-              >
-            </div>
-
-            <div class="field">
-              <label for="withdrawal-account-holder">Account holder's full name</label>
-              <input
-                id="withdrawal-account-holder"
-                type="text"
-                maxlength="150"
-                required
-                autocomplete="name"
-              >
-            </div>
-
-            <div class="field">
-              <label for="withdrawal-account-number">Account number or IBAN</label>
-              <input
-                id="withdrawal-account-number"
-                type="text"
-                maxlength="60"
-                required
-                autocomplete="off"
-              >
-            </div>
-
-            <div class="field">
-              <label for="withdrawal-routing-number">BSB / Routing number / Sort code</label>
-              <input
-                id="withdrawal-routing-number"
-                type="text"
-                maxlength="30"
-                placeholder="If applicable"
-                autocomplete="off"
-              >
-            </div>
-
-            <div class="field">
-              <label for="withdrawal-swift">SWIFT / BIC code</label>
-              <input
-                id="withdrawal-swift"
-                type="text"
-                maxlength="20"
-                placeholder="If applicable"
-                autocomplete="off"
-              >
-            </div>
-
             <div class="field">
               <label for="withdrawal-amount">Withdrawal amount</label>
-              <input
-                id="withdrawal-amount"
-                type="number"
-                min="0.00000001"
-                step="any"
-                required
-              >
+              <input id="withdrawal-amount" type="number"
+                     min="0.00000001" step="any" required>
             </div>
 
             <div class="field">
@@ -580,10 +608,12 @@
                 <option value="USDT">USDT</option>
               </select>
             </div>
-
           </div>
 
-          <button class="primary-btn" type="submit">Submit Withdrawal Request</button>
+          <button class="primary-btn" type="submit">
+            Submit Withdrawal Request
+          </button>
+
           <p id="withdrawal-message" class="message" role="status"></p>
         </form>
       </section>
@@ -756,5 +786,42 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="customer.js"></script>
+
+  <script>
+    // Show the correct bank fields when the withdrawal type changes.
+    document.addEventListener("DOMContentLoaded", function () {
+      const typeSelect = document.getElementById("withdrawal-type");
+      const localFields = document.getElementById("withdrawal-local-fields");
+      const internationalFields = document.getElementById("withdrawal-international-fields");
+
+      if (!typeSelect || !localFields || !internationalFields) return;
+
+      const localInputs = localFields.querySelectorAll("input");
+      const internationalInputs = internationalFields.querySelectorAll("input");
+
+      function updateWithdrawalFields() {
+        const type = typeSelect.value;
+
+        localFields.classList.toggle("hidden", type !== "local");
+        internationalFields.classList.toggle("hidden", type !== "international");
+
+        localInputs.forEach(input => {
+          input.required = type === "local";
+        });
+
+        internationalInputs.forEach(input => {
+          input.required = type === "international" &&
+            ["withdrawal-int-country", "withdrawal-int-bank",
+             "withdrawal-int-holder", "withdrawal-int-swift"].includes(input.id);
+        });
+
+        document.getElementById("withdrawal-int-account").required = false;
+        document.getElementById("withdrawal-int-iban").required = false;
+      }
+
+      typeSelect.addEventListener("change", updateWithdrawalFields);
+      updateWithdrawalFields();
+    });
+  </script>
 </body>
 </html>
