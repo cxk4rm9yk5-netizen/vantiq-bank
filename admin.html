@@ -4,156 +4,329 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>VANTIQ | Owner Administration</title>
+  <title>VANTIQ Bank | Owner Administration</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
   <style>
     * { box-sizing: border-box; }
+
     body {
       margin: 0;
-      background: #f3f5f8;
-      color: #18243a;
       font-family: Arial, sans-serif;
+      background: #f3f5f9;
+      color: #17233b;
     }
-    header {
-      background: #101d35;
+
+    .topbar {
+      background: #071a35;
       color: white;
-      padding: 22px 6%;
+      padding: 20px 28px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 16px;
+      gap: 15px;
     }
-    header h1 { margin: 0; font-size: 21px; letter-spacing: 2px; }
-    header span { color: #d6b875; }
-    main { max-width: 1200px; margin: 35px auto; padding: 0 20px; }
-    .panel {
-      background: white;
-      padding: 25px;
-      border-radius: 12px;
-      box-shadow: 0 5px 22px #15233a0d;
-      margin-bottom: 22px;
+
+    .brand {
+      font-size: 23px;
+      font-weight: bold;
+      letter-spacing: 3px;
     }
-    input, button {
-      font: inherit;
-      border-radius: 7px;
-      padding: 12px 14px;
+
+    .gold { color: #d9b66f; }
+
+    .layout {
+      display: flex;
+      min-height: calc(100vh - 68px);
     }
-    input {
+
+    .sidebar {
+      width: 245px;
+      background: #0b2040;
+      padding: 25px 15px;
+      color: white;
+      flex-shrink: 0;
+    }
+
+    .sidebar p {
+      color: #aebbd0;
+      font-size: 12px;
+      padding-left: 12px;
+      letter-spacing: 1px;
+    }
+
+    .nav-button {
       display: block;
       width: 100%;
-      margin: 12px 0;
-      border: 1px solid #d7dce5;
-    }
-    button {
+      padding: 14px 12px;
+      margin: 5px 0;
       border: 0;
+      background: transparent;
+      color: #dce4f1;
+      text-align: left;
       cursor: pointer;
-      background: #c5a45e;
-      color: #101d35;
-      font-weight: bold;
+      border-radius: 7px;
+      font-size: 14px;
     }
-    button:disabled { opacity: .5; cursor: wait; }
-    .secondary { background: #e9edf3; color: #18243a; }
-    .danger { background: #f8e4e4; color: #8d2525; }
-    #dashboard, #admin-panel { display: none; }
-    #admin-message { color: #657086; min-height: 20px; }
+
+    .nav-button.active,
+    .nav-button:hover {
+      background: #18365e;
+      color: #e8c77e;
+    }
+
+    main {
+      flex: 1;
+      padding: 30px;
+      min-width: 0;
+    }
+
+    .welcome {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      flex-wrap: wrap;
+      margin-bottom: 25px;
+    }
+
+    h1 { margin: 0 0 8px; font-size: 27px; }
+    .muted { color: #718096; font-size: 14px; }
+
     .cards {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 15px;
-      margin-bottom: 22px;
+      gap: 18px;
+      margin-bottom: 28px;
     }
-    .stat {
+
+    .card {
       background: white;
+      border: 1px solid #e5eaf1;
       border-radius: 12px;
-      padding: 20px;
-      box-shadow: 0 5px 22px #15233a0d;
+      padding: 22px;
+      box-shadow: 0 3px 12px #17233b08;
     }
-    .stat small { color: #68758a; }
-    .stat strong { display: block; font-size: 27px; margin-top: 9px; }
-    .nav {
-      display: flex;
-      gap: 9px;
-      flex-wrap: wrap;
-      margin-bottom: 20px;
-    }
-    .nav button { background: #e5eaf1; color: #18243a; }
-    .nav button.active { background: #101d35; color: white; }
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; min-width: 650px; }
-    th, td {
-      padding: 13px 11px;
-      border-bottom: 1px solid #e9edf2;
-      text-align: left;
+
+    .card p {
+      color: #718096;
+      margin: 0 0 12px;
       font-size: 13px;
     }
-    th { color: #69758a; background: #f8f9fb; }
-    .actions { display: flex; gap: 7px; flex-wrap: wrap; }
-    .actions button { padding: 8px 10px; font-size: 12px; }
-    .muted { color: #68758a; }
-    @media (max-width: 600px) {
-      header { padding: 18px; }
-      main { margin-top: 20px; padding: 0 12px; }
-      .panel { padding: 18px; }
+
+    .card h2 {
+      margin: 0;
+      font-size: 27px;
+      color: #0b2040;
+    }
+
+    .section {
+      background: white;
+      padding: 22px;
+      border-radius: 12px;
+      border: 1px solid #e5eaf1;
+      margin-bottom: 20px;
+      overflow-x: auto;
+    }
+
+    .section h2 {
+      font-size: 18px;
+      margin-top: 0;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 600px;
+      font-size: 13px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 14px 10px;
+      border-bottom: 1px solid #edf0f5;
+    }
+
+    th { color: #718096; font-weight: 600; }
+
+    .action {
+      padding: 8px 12px;
+      border: 0;
+      border-radius: 5px;
+      cursor: pointer;
+      background: #102c50;
+      color: white;
+      margin: 2px;
+    }
+
+    .reject { background: #a83b45; }
+
+    .logout {
+      background: #d9b66f;
+      color: #071a35;
+      border: 0;
+      padding: 10px 15px;
+      border-radius: 6px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .hidden { display: none; }
+
+    .status {
+      font-size: 13px;
+      color: #718096;
+      margin-bottom: 15px;
+    }
+
+    .notice {
+      background: #fff8e8;
+      padding: 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      color: #75551d;
+      margin-bottom: 18px;
+    }
+
+    #admin-login {
+      max-width: 420px;
+      margin: 90px auto;
+      padding: 30px;
+      background: white;
+      border-radius: 12px;
+    }
+
+    #admin-login input {
+      display: block;
+      width: 100%;
+      padding: 13px;
+      margin: 12px 0;
+      border: 1px solid #d9e0ea;
+      border-radius: 6px;
+    }
+
+    #login-button {
+      width: 100%;
+      padding: 13px;
+      background: #0b2040;
+      color: white;
+      border: 0;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    @media(max-width: 750px) {
+      .layout { display: block; }
+      .sidebar {
+        width: 100%;
+        display: flex;
+        overflow-x: auto;
+        padding: 10px;
+      }
+      .sidebar p { display: none; }
+      .nav-button { min-width: max-content; }
+      main { padding: 18px; }
     }
   </style>
 </head>
+
 <body>
-  <header>
-    <h1>VANTIQ <span>OWNER</span></h1>
-    <button id="logout-button" class="secondary">Sign out</button>
+
+  <header class="topbar">
+    <div class="brand">VANTIQ <span class="gold">BANK</span></div>
+    <span>OWNER ADMINISTRATION</span>
   </header>
 
-  <main>
-    <section id="login-panel" class="panel">
-      <h2>Owner sign in</h2>
-      <p class="muted">Sign in with your authorised owner account.</p>
-      <form id="admin-login">
-        <input id="email" type="email" value="vantiqbnk@outlook.com"
-          autocomplete="username" required>
-        <input id="password" type="password" placeholder="Password"
-          autocomplete="current-password" required>
-        <button id="login-button" type="submit">Sign in securely</button>
-      </form>
-      <p id="admin-message" aria-live="polite"></p>
-    </section>
+  <form id="admin-login">
+    <h2>Owner sign in</h2>
+    <p class="muted">Sign in with your authorised owner account.</p>
+    <input id="email" type="email" value="vantiqbnk@outlook.com" required>
+    <input id="password" type="password" placeholder="Password" required>
+    <button id="login-button" type="submit">Sign in securely</button>
+    <p id="admin-message" class="status" aria-live="polite"></p>
+  </form>
 
-    <section id="dashboard">
-      <div class="panel">
-        <h2>Owner dashboard</h2>
-        <p id="admin-account" class="muted"></p>
-        <p id="dashboard-message" class="muted" aria-live="polite">
-          Loading your records...
-        </p>
-      </div>
+  <div id="admin-panel" class="hidden">
+    <div class="layout">
 
-      <div class="cards">
-        <div class="stat"><small>Customer profiles</small><strong id="count-customers">—</strong></div>
-        <div class="stat"><small>Deposit requests</small><strong id="count-deposits">—</strong></div>
-        <div class="stat"><small>Withdrawal requests</small><strong id="count-withdrawals">—</strong></div>
-        <div class="stat"><small>Transfer requests</small><strong id="count-transfers">—</strong></div>
-        <div class="stat"><small>Support messages</small><strong id="count-support">—</strong></div>
-      </div>
-
-      <div class="nav">
-        <button class="active" data-section="customers">Customers</button>
-        <button data-section="deposits">Deposits</button>
-        <button data-section="withdrawals">Withdrawals</button>
-        <button data-section="transfers">Transfers</button>
-        <button data-section="support">Support</button>
-      </div>
-
-      <section class="panel">
-        <h2 id="table-title">Customer profiles</h2>
-        <div class="table-wrap">
-          <table>
-            <thead id="table-head"></thead>
-            <tbody id="table-body"></tbody>
-          </table>
+      <aside class="sidebar">
+        <div>
+          <p>MAIN MENU</p>
+          <button class="nav-button active" data-section="overview">Overview</button>
+          <button class="nav-button" data-section="customers">Customers</button>
+          <button class="nav-button" data-section="deposits">Deposit requests</button>
+          <button class="nav-button" data-section="withdrawals">Withdrawal requests</button>
+          <button class="nav-button" data-section="transfers">Transfer requests</button>
+          <button class="nav-button" data-section="support">Support messages</button>
         </div>
-      </section>
-    </section>
-  </main>
+      </aside>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+      <main>
+        <div class="welcome">
+          <div>
+            <h1 id="page-title">Overview</h1>
+            <p class="muted">Welcome, VANTIQ Owner</p>
+            <p class="muted" id="admin-account"></p>
+          </div>
+          <button id="logout-button" class="logout">Sign out</button>
+        </div>
+
+        <p id="dashboard-message" class="status" aria-live="polite">Loading records...</p>
+
+        <div id="overview" class="page-section">
+          <div class="notice">
+            Request approvals update database statuses only. They do not transfer funds or execute banking transactions.
+          </div>
+
+          <div class="cards">
+            <div class="card"><p>Customer records</p><h2 id="customer-count">—</h2></div>
+            <div class="card"><p>Deposit requests</p><h2 id="deposit-count">—</h2></div>
+            <div class="card"><p>Withdrawal requests</p><h2 id="withdrawal-count">—</h2></div>
+            <div class="card"><p>Transfer requests</p><h2 id="transfer-count">—</h2></div>
+            <div class="card"><p>Open support messages</p><h2 id="support-count">—</h2></div>
+          </div>
+        </div>
+
+        <div id="customers" class="page-section hidden">
+          <div class="section">
+            <h2>Customer records</h2>
+            <div id="customers-table"></div>
+          </div>
+        </div>
+
+        <div id="deposits" class="page-section hidden">
+          <div class="section">
+            <h2>Deposit requests</h2>
+            <div id="deposits-table"></div>
+          </div>
+        </div>
+
+        <div id="withdrawals" class="page-section hidden">
+          <div class="section">
+            <h2>Withdrawal requests</h2>
+            <div id="withdrawals-table"></div>
+          </div>
+        </div>
+
+        <div id="transfers" class="page-section hidden">
+          <div class="section">
+            <h2>Transfer requests</h2>
+            <div id="transfers-table"></div>
+          </div>
+        </div>
+
+        <div id="support" class="page-section hidden">
+          <div class="section">
+            <h2>Customer support messages</h2>
+            <div id="support-table"></div>
+          </div>
+        </div>
+
+      </main>
+    </div>
+  </div>
+
   <script src="admin.js"></script>
 </body>
 </html>
