@@ -1,6 +1,6 @@
 
 const SUPABASE_URL = "https://xxwwhzsrmzdtigzsdfma.supabase.co";
-const SUPABASE_KEY = "PASTE_YOUR_SUPABASE_PUBLISHABLE_KEY_HERE";
+const SUPABASE_KEY = "sb_publishable_zj-NseBYEWurmx-MEA4lzQ_GRyhDnF8";
 
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -19,7 +19,7 @@ async function startPortal() {
   const { data, error } = await db.auth.getSession();
   if (error) throw error;
 
-  currentUser = data.session?.user;
+  currentUser = data.session?.user || null;
 
   if (!currentUser) {
     $("customer-login")?.classList.remove("hidden");
@@ -38,18 +38,22 @@ async function startPortal() {
   if (!profile) {
     await db.auth.signOut();
     currentUser = null;
-    throw new Error("Your customer profile is not ready. Please contact support.");
+    throw new Error(
+      "Your customer profile is not ready. Please contact support."
+    );
   }
 
   $("customer-login")?.classList.add("hidden");
   $("customer-dashboard")?.classList.remove("hidden");
 
   if ($("customer-name")) {
-    $("customer-name").textContent = profile.full_name || currentUser.email;
+    $("customer-name").textContent =
+      profile.full_name || currentUser.email;
   }
 
   if ($("customer-email")) {
-    $("customer-email").textContent = profile.email || currentUser.email;
+    $("customer-email").textContent =
+      profile.email || currentUser.email;
   }
 
   await loadRequests();
@@ -72,7 +76,9 @@ async function loadRequests() {
 
     if (error) throw error;
 
-    if ($(countId)) $(countId).textContent = data.length;
+    if ($(countId)) {
+      $(countId).textContent = data.length;
+    }
 
     const list = $(listId);
     if (!list) continue;
@@ -100,6 +106,11 @@ async function loadRequests() {
 async function submitForm(event, table, ownerColumn, messageId) {
   event.preventDefault();
 
+  if (!currentUser) {
+    message(messageId, "Please sign in first.", true);
+    return;
+  }
+
   const form = event.currentTarget;
   const values = Object.fromEntries(new FormData(form).entries());
 
@@ -123,7 +134,7 @@ async function submitForm(event, table, ownerColumn, messageId) {
   }
 
   form.reset();
-  message(messageId, "Submitted successfully.");
+  message(messageId, "Your request has been submitted.");
   await loadRequests();
 }
 
