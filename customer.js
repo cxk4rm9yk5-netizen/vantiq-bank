@@ -3,19 +3,28 @@ const SUPABASE_URL = "https://xxwwhzsrmzdtigzsdfma.supabase.co";
 const SUPABASE_KEY = "sb_publishable_zj-NseBYEWurmx-MEA4lzQ_GRyhDnF8";
 
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
 const $ = (id) => document.getElementById(id);
 
 let currentUser = null;
 
-function showMessage(id, text, error = false) {
-  const el = $(id);
-  if (!el) return;
-  el.textContent = text;
-  el.style.color = error ? "#b42318" : "#16804a";
+// Display messages
+function showMessage(id, message, error = false) {
+  const element = $(id);
+
+  if (!element) {
+    console.error(message);
+    return;
+  }
+
+  element.textContent = message;
+  element.style.color = error ? "#b42318" : "#16804a";
 }
 
+// Login and load customer portal
 async function startPortal() {
   const { data, error } = await db.auth.getSession();
+
   if (error) throw error;
 
   currentUser = data.session?.user || null;
@@ -27,13 +36,21 @@ async function startPortal() {
     return;
   }
 
+  console.log("VANTIQ: Signed-in user:", currentUser.id);
+
+  // Load customer profile
   const { data: profile, error: profileError } = await db
     .from("customer_profiles")
     .select("*")
     .eq("id", currentUser.id)
     .maybeSingle();
 
-  if (profileError) throw profileError;
+  if (profileError) {
+    console.error("PROFILE ERROR:", profileError);
+    throw new Error(
+      "Could not load customer profile: " + profileError.message
+    );
+  }
 
   if (!profile) {
     await db.auth.signOut();
@@ -66,7 +83,10 @@ async function startPortal() {
   await loadRequests();
 }
 
+// Load customer requests
 async function loadRequests() {
+  if (!currentUser) return;
+
   const tables = [
     ["deposit_requests", "user_id"],
     ["withdrawal_requests", "user_id"],
@@ -76,36 +96,46 @@ async function loadRequests() {
 
   let allRecords = [];
 
-  for (const [table, ownerColumn] of tables) {
+  for (const [tableName, ownerColumn] of tables) {
     const { data, error } = await db
-      .from(table)
+      .from(tableName)
       .select("*")
       .eq(ownerColumn, currentUser.id)
       .order("created_at", { ascending: false });
 
-    if (error) throw error;
+    if (error) {
+      console.error("REQUEST LOAD ERROR:", tableName, error);
+      throw new Error(
+        "Could not load " + tableName + ": " + error.message
+      );
+    }
 
     allRecords = allRecords.concat(
-      data.map((item) => ({ ...item, requestType: table }))
+      data.map((item) => ({
+        ...item,
+        requestType: tableName
+      }))
     );
 
-    if (table === "deposit_requests") {
+    if (tableName === "deposit_requests") {
       $("deposit-total").textContent = data.length;
     }
 
-    if (table === "withdrawal_requests") {
+    if (tableName === "withdrawal_requests") {
       $("withdrawal-total").textContent = data.length;
     }
 
-    if (table === "transfer_requests") {
+    if (tableName === "transfer_requests") {
       $("transfer-total").textContent = data.length;
     }
   }
 
+  // Display request history
   const history = $("request-history");
+
   history.replaceChildren();
 
-  if (!allRecords.length) {
+  if (allRecords.length === 0) {
     const empty = document.createElement("p");
     empty.textContent = "No requests yet.";
     history.appendChild(empty);
@@ -128,8 +158,11 @@ async function loadRequests() {
 
     const type = item.requestType.replace("_requests", "");
 
-    let details = item.message || item.reference ||
-      item.recipient_reference || "Request";
+    let details =
+      item.message ||
+      item.reference ||
+      item.recipient_reference ||
+      "Request";
 
     if (item.amount !== undefined) {
       details = `${item.amount} ${item.currency}`;
@@ -152,23 +185,32 @@ async function loadRequests() {
   history.appendChild(table);
 }
 
+// Submit customer request
 async function submitRequest(event, tableName, ownerColumn) {
   event.preventDefault();
 
   if (!currentUser) {
-    showMessage("dashboard-message", "Please sign in first.", true);
+    showMessage(
+      "dashboard-message",
+      "Please sign in first.",
+      true
+    );
     return;
   }
 
   const form = event.currentTarget;
-  const values = Object.fromEntries(new FormData(form).entries());
+  const values = Object.fromEntries(
+    new FormData(form).entries()
+  );
 
   const record = {
     [ownerColumn]: currentUser.id
   };
 
-  if (tableName === "deposit_requests" ||
-      tableName === "withdrawal_requests") {
+  if (
+    tableName === "deposit_requests" ||
+    tableName === "withdrawal_requests"
+  ) {
     record.amount = Number(values.amount);
     record.currency = values.currency;
     record.reference = values.reference || null;
@@ -192,58 +234,117 @@ async function submitRequest(event, tableName, ownerColumn) {
     .insert(record);
 
   if (error) {
-    showMessage("dashboard-message", error.message, true);
+    console.error("SUBMISSION ERROR:", error);
+
+    showMessage(
+      "dashboard-message",
+      "Request error: " + error.message,
+      true
+    );
+
     return;
   }
 
   form.reset();
-  showMessage("dashboard-message", "Your request has been submitted.");
 
-  await loadRequests();
+  showMessage(
+    "dashboard-message",
+    "Your request has been submitted."
+  );
+
+  try {
+    await loadRequests();
+  } catch (error) {
+    console.error(error);
+    showMessage(
+      "dashboard-message",
+      "Request saved, but history could not refresh: " +
+        error.message,
+      true
+    );
+  }
 }
 
+// Customer login
 $("login-form").addEventListener("submit", async (event) => {
   event.preventDefault();
 
-  const { error } = await db.auth.signInWithPassword({
+  showMessage("login-message", "Signing in...");
+
+  console.log("VANTIQ: Login started");
+
+  const { data, error } = await db.auth.signInWithPassword({
     email: $("email").value.trim(),
     password: $("password").value
   });
 
   if (error) {
-    showMessage("login-message", error.message, true);
+    console.error("VANTIQ LOGIN ERROR:", error);
+
+    showMessage(
+      "login-message",
+      "Login error: " + error.message,
+      true
+    );
+
     return;
   }
 
+  console.log(
+    "VANTIQ: Login successful",
+    data.user.id
+  );
+
   try {
     await startPortal();
+
+    console.log("VANTIQ: Customer portal loaded");
   } catch (err) {
-    showMessage("login-message", err.message, true);
+    console.error("VANTIQ PORTAL ERROR:", err);
+
+    showMessage(
+      "login-message",
+      "Portal error: " + err.message,
+      true
+    );
   }
 });
 
+// Customer logout
 $("logout-button").addEventListener("click", async () => {
-  await db.auth.signOut();
+  const { error } = await db.auth.signOut();
+
+  if (error) {
+    console.error("LOGOUT ERROR:", error);
+    showMessage("dashboard-message", error.message, true);
+    return;
+  }
+
   currentUser = null;
   await startPortal();
 });
 
-$("deposit-form").addEventListener("submit", (event) =>
-  submitRequest(event, "deposit_requests", "user_id")
-);
+// Deposit request
+$("deposit-form").addEventListener("submit", (event) => {
+  submitRequest(event, "deposit_requests", "user_id");
+});
 
-$("withdrawal-form").addEventListener("submit", (event) =>
-  submitRequest(event, "withdrawal_requests", "user_id")
-);
+// Withdrawal request
+$("withdrawal-form").addEventListener("submit", (event) => {
+  submitRequest(event, "withdrawal_requests", "user_id");
+});
 
-$("transfer-form").addEventListener("submit", (event) =>
-  submitRequest(event, "transfer_requests", "sender_id")
-);
+// Transfer request
+$("transfer-form").addEventListener("submit", (event) => {
+  submitRequest(event, "transfer_requests", "sender_id");
+});
 
-$("support-form").addEventListener("submit", (event) =>
-  submitRequest(event, "support_messages", "user_id")
-);
+// Support message
+$("support-form").addEventListener("submit", (event) => {
+  submitRequest(event, "support_messages", "user_id");
+});
 
+// Dashboard navigation
 document.querySelectorAll("[data-section]").forEach((button) => {
   button.addEventListener("click", () => {
     document.querySelectorAll(".customer-section").forEach((section) => {
@@ -254,12 +355,22 @@ document.querySelectorAll("[data-section]").forEach((button) => {
       tab.classList.remove("active");
     });
 
-    $(button.dataset.section).classList.remove("hidden");
-    button.classList.add("active");
+    const section = $(button.dataset.section);
+
+    if (section) {
+      section.classList.remove("hidden");
+      button.classList.add("active");
+    }
   });
 });
 
+// Start portal when page loads
 startPortal().catch((error) => {
-  console.error(error);
-  showMessage("login-message", error.message, true);
+  console.error("VANTIQ STARTUP ERROR:", error);
+
+  showMessage(
+    "login-message",
+    "Portal error: " + error.message,
+    true
+  );
 });
