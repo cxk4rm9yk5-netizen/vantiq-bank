@@ -1,3 +1,4 @@
+
 const SUPABASE_URL = "https://xxwwhzsrmzdtigzsdfma.supabase.co";
 const SUPABASE_KEY = "sb_publishable_zj-NseBYEWurmx-MEA4lzQ_GRyhDnF8";
 
@@ -42,12 +43,12 @@ function withTimeout(promise, milliseconds = 12000) {
     new Promise((_, reject) => {
       setTimeout(() => {
         reject(new Error("The request took too long. Please try again."));
-      }, milliseconds);
+      }, milliseconds)
     })
   ]);
 }
 
-// Show a selected dashboard section
+// Dashboard navigation
 function openSection(sectionId) {
   document.querySelectorAll(".customer-section").forEach((section) => {
     section.classList.add("hidden");
@@ -72,8 +73,11 @@ function openSection(sectionId) {
 
 // Hamburger menu
 function closeMenu() {
-  $("menu-panel").classList.add("hidden");
-  $("menu-toggle").setAttribute("aria-expanded", "false");
+  const panel = $("menu-panel");
+  const toggle = $("menu-toggle");
+
+  if (panel) panel.classList.add("hidden");
+  if (toggle) toggle.setAttribute("aria-expanded", "false");
 }
 
 $("menu-toggle").addEventListener("click", () => {
@@ -102,7 +106,7 @@ document.querySelectorAll("[data-section]").forEach((button) => {
   });
 });
 
-// Load balance
+// Load account balance
 async function loadAccount() {
   if (!currentUser) return;
 
@@ -136,7 +140,6 @@ async function loadAccount() {
       ? "Last updated: " + new Date(account.updated_at).toLocaleString()
       : "Your current account balance";
 
-    // Load transaction history separately so it cannot block the balance.
     loadAccountTransactions().catch((error) => {
       console.error("TRANSACTION HISTORY ERROR:", error);
     });
@@ -146,6 +149,7 @@ async function loadAccount() {
 
     $("balance-amount").textContent = "Unavailable";
     $("balance-updated").textContent = error.message;
+
     showMessage(
       "dashboard-message",
       "Your balance could not be loaded. Please try Refresh balance.",
@@ -154,9 +158,11 @@ async function loadAccount() {
   }
 }
 
-// Create a transaction table
+// Render account transactions
 function renderTransactions(containerId, records) {
   const container = $(containerId);
+  if (!container) return;
+
   container.replaceChildren();
 
   if (!records || records.length === 0) {
@@ -179,6 +185,7 @@ function renderTransactions(containerId, records) {
 
   records.forEach((item) => {
     const row = document.createElement("tr");
+
     const isCredit =
       String(item.transaction_type).toLowerCase() === "credit";
 
@@ -212,9 +219,7 @@ function renderTransactions(containerId, records) {
 async function loadAccountTransactions() {
   if (!currentUser) return;
 
-  const containers = ["recent-transactions", "all-transactions"];
-
-  containers.forEach((id) => {
+  ["recent-transactions", "all-transactions"].forEach((id) => {
     if ($(id)) $(id).textContent = "Loading transactions...";
   });
 
@@ -233,7 +238,7 @@ async function loadAccountTransactions() {
   renderTransactions("all-transactions", data || []);
 }
 
-// Load customer profile and portal
+// Start customer portal
 async function startPortal() {
   const { data, error } = await db.auth.getSession();
 
@@ -271,7 +276,6 @@ async function startPortal() {
   $("logout-button").classList.remove("hidden");
   $("menu-toggle").classList.remove("hidden");
 
-  // Profile details are only shown inside My Profile.
   $("profile-name").textContent =
     "Name: " + (profile.full_name || "—");
 
@@ -283,7 +287,6 @@ async function startPortal() {
 
   openSection("home");
 
-  // Load balance and requests independently.
   loadAccount();
 
   loadRequests().catch((error) => {
@@ -294,6 +297,69 @@ async function startPortal() {
       true
     );
   });
+}
+
+// Render customer request history
+function renderRequestHistory(records) {
+  const history = $("request-history");
+  history.replaceChildren();
+
+  if (!records || records.length === 0) {
+    const empty = document.createElement("p");
+    empty.textContent = "No requests yet.";
+    history.appendChild(empty);
+    return;
+  }
+
+  const table = document.createElement("table");
+  const header = document.createElement("tr");
+
+  ["Type", "Details", "Status", "Date"].forEach((heading) => {
+    const th = document.createElement("th");
+    th.textContent = heading;
+    header.appendChild(th);
+  });
+
+  table.appendChild(header);
+
+  records.forEach((item) => {
+    const row = document.createElement("tr");
+
+    const type = item.requestType.replace("_requests", "");
+
+    let details =
+      item.message ||
+      item.reference ||
+      item.recipient_reference ||
+      "Request";
+
+    if (item.amount !== undefined) {
+      details = `${item.amount} ${item.currency || ""}`;
+
+      if (item.recipient_reference) {
+        details += " — To: " + item.recipient_reference;
+      }
+    }
+
+    const values = [
+      type.charAt(0).toUpperCase() + type.slice(1),
+      details,
+      displayStatus(item.status),
+      item.created_at
+        ? new Date(item.created_at).toLocaleString()
+        : "—"
+    ];
+
+    values.forEach((value) => {
+      const cell = document.createElement("td");
+      cell.textContent = value || "—";
+      row.appendChild(cell);
+    });
+
+    table.appendChild(row);
+  });
+
+  history.appendChild(table);
 }
 
 // Load customer requests
@@ -343,65 +409,11 @@ async function loadRequests() {
     }
   }
 
-  const history = $("request-history");
-  history.replaceChildren();
-
-  if (allRecords.length === 0) {
-    const empty = document.createElement("p");
-    empty.textContent = "No requests yet.";
-    history.appendChild(empty);
-    return;
-  }
-
-  const table = document.createElement("table");
-  const header = document.createElement("tr");
-
-  ["Type", "Details", "Status", "Date"].forEach((heading) => {
-    const th = document.createElement("th");
-    th.textContent = heading;
-    header.appendChild(th);
-  });
-
-  table.appendChild(header);
-
   allRecords.sort((a, b) =>
     new Date(b.created_at) - new Date(a.created_at)
   );
 
-  allRecords.forEach((item) => {
-    const row = document.createElement("tr");
-
-    const type = item.requestType.replace("_requests", "");
-
-    let details =
-      item.message ||
-      item.reference ||
-      item.recipient_reference ||
-      "Request";
-
-    if (item.amount !== undefined) {
-      details = `${item.amount} ${item.currency}`;
-    }
-
-    const values = [
-      type,
-      details,
-      displayStatus(item.status),
-      item.created_at
-        ? new Date(item.created_at).toLocaleDateString()
-        : "—"
-    ];
-
-    values.forEach((value) => {
-      const cell = document.createElement("td");
-      cell.textContent = value || "—";
-      row.appendChild(cell);
-    });
-
-    table.appendChild(row);
-  });
-
-  history.appendChild(table);
+  renderRequestHistory(allRecords);
 }
 
 // Submit customer request
@@ -433,16 +445,33 @@ async function submitRequest(event, tableName, ownerColumn) {
       tableName === "deposit_requests" ||
       tableName === "withdrawal_requests"
     ) {
-      record.amount = Number(values.amount);
+      const amount = Number(values.amount);
+
+      if (!Number.isFinite(amount) || amount <= 0) {
+        throw new Error("Enter a valid amount.");
+      }
+
+      record.amount = amount;
       record.currency = values.currency;
       record.reference = values.reference || null;
       record.status = "pending";
     }
 
     if (tableName === "transfer_requests") {
-      record.amount = Number(values.amount);
+      const amount = Number(values.amount);
+      const recipient = String(values.recipient_reference || "").trim();
+
+      if (!recipient) {
+        throw new Error("Enter the recipient reference.");
+      }
+
+      if (!Number.isFinite(amount) || amount <= 0) {
+        throw new Error("Enter a valid transfer amount.");
+      }
+
+      record.amount = amount;
       record.currency = values.currency;
-      record.recipient_reference = values.recipient_reference;
+      record.recipient_reference = recipient;
       record.status = "pending";
     }
 
@@ -459,12 +488,13 @@ async function submitRequest(event, tableName, ownerColumn) {
 
     form.reset();
 
-    showMessage(
-      "dashboard-message",
-      "Your request has been submitted."
-    );
-
+    // Refresh history immediately after saving.
     await loadRequests();
+
+    // Show the history instead of a generic success message.
+    openSection("history");
+
+    showMessage("dashboard-message", "");
 
   } catch (error) {
     console.error("SUBMISSION ERROR:", error);
@@ -555,7 +585,7 @@ $("support-form").addEventListener("submit", (event) => {
   submitRequest(event, "support_messages", "user_id");
 });
 
-// Start portal when page loads
+// Start portal
 startPortal().catch((error) => {
   console.error("VANTIQ STARTUP ERROR:", error);
 
