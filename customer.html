@@ -6,8 +6,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>VANTIQ Bank | Customer Banking</title>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
   <style>
     * { box-sizing: border-box; }
 
@@ -25,7 +23,6 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      flex-wrap: wrap;
       gap: 12px;
     }
 
@@ -49,6 +46,7 @@
       background: white;
       padding: 30px;
       border-radius: 12px;
+      box-shadow: 0 8px 30px rgba(0,0,0,.05);
     }
 
     input, select, textarea {
@@ -68,14 +66,14 @@
       font-weight: bold;
     }
 
+    button:disabled {
+      opacity: .6;
+      cursor: not-allowed;
+    }
+
     .primary {
       background: #0b2040;
       color: white;
-    }
-
-    .gold-button {
-      background: #d9b66f;
-      color: #071a35;
     }
 
     .logout {
@@ -117,19 +115,12 @@
       margin-bottom: 22px;
     }
 
-    .balance-card h1 {
-      font-size: 35px;
-      margin: 10px 0;
-    }
-
     .muted {
       color: #718096;
       font-size: 14px;
     }
 
-    .balance-card .muted {
-      color: #c6d2e2;
-    }
+    .balance-card .muted { color: #c6d2e2; }
 
     .grid {
       display: grid;
@@ -158,13 +149,10 @@
       font-size: 13px;
     }
 
-    th { color: #718096; }
-
     .table-wrap { overflow-x: auto; }
 
     @media(max-width: 600px) {
       main { margin: 20px auto; }
-      .balance-card h1 { font-size: 28px; }
     }
   </style>
 </head>
@@ -173,7 +161,9 @@
 
 <header>
   <div class="brand">VANTIQ <span class="gold">BANK</span></div>
-  <button id="logout-button" class="logout hidden">Sign out</button>
+  <button id="logout-button" class="logout hidden" type="button">
+    Sign out
+  </button>
 </header>
 
 <main>
@@ -183,9 +173,14 @@
     <p class="muted">Sign in to your customer account.</p>
 
     <form id="login-form">
-      <input id="email" type="email" placeholder="Email address" required>
-      <input id="password" type="password" placeholder="Password" required>
-      <button class="primary" style="width:100%" type="submit">
+      <input id="email" type="email"
+        placeholder="Email address" autocomplete="username" required>
+
+      <input id="password" type="password"
+        placeholder="Password" autocomplete="current-password" required>
+
+      <button id="login-button" class="primary"
+        style="width:100%" type="submit">
         Sign in
       </button>
     </form>
@@ -207,19 +202,19 @@
 
     <div class="balance-card">
       <p class="muted">ACCOUNT OVERVIEW</p>
-      <h1>Account information</h1>
+      <h2>Account information</h2>
       <p class="muted">
-        Your verified account information and requests appear below.
+        Your account information and submitted requests appear below.
       </p>
     </div>
 
     <nav class="tabs">
-      <button class="tab active" data-section="home">Overview</button>
-      <button class="tab" data-section="deposit">Deposit</button>
-      <button class="tab" data-section="withdraw">Withdrawal</button>
-      <button class="tab" data-section="transfer">Transfer</button>
-      <button class="tab" data-section="history">My requests</button>
-      <button class="tab" data-section="support">Support</button>
+      <button class="tab active" data-section="home" type="button">Overview</button>
+      <button class="tab" data-section="deposit" type="button">Deposit</button>
+      <button class="tab" data-section="withdraw" type="button">Withdrawal</button>
+      <button class="tab" data-section="transfer" type="button">Transfer</button>
+      <button class="tab" data-section="history" type="button">My requests</button>
+      <button class="tab" data-section="support" type="button">Support</button>
     </nav>
 
     <p id="dashboard-message" class="status" aria-live="polite"></p>
@@ -230,12 +225,10 @@
           <p class="muted">Deposit requests</p>
           <h2 id="deposit-total">0</h2>
         </div>
-
         <div class="card">
           <p class="muted">Withdrawal requests</p>
           <h2 id="withdrawal-total">0</h2>
         </div>
-
         <div class="card">
           <p class="muted">Transfer requests</p>
           <h2 id="transfer-total">0</h2>
@@ -253,19 +246,19 @@
     <section id="deposit" class="customer-section hidden">
       <div class="card">
         <h2>Deposit request</h2>
-
         <form id="deposit-form">
           <label>Amount</label>
-          <input type="number" id="deposit-amount" min="0.01" step="0.01" required>
+          <input name="amount" type="number" min="0.01" step="0.01" required>
 
           <label>Currency</label>
-          <select id="deposit-currency">
+          <select name="currency">
             <option value="AUD">AUD</option>
             <option value="USDT">USDT</option>
           </select>
 
           <label>Payment reference</label>
-          <input id="deposit-reference" maxlength="120" placeholder="Reference or payment information">
+          <input name="reference" maxlength="120"
+            placeholder="Reference information">
 
           <button class="primary" type="submit">Submit deposit request</button>
         </form>
@@ -275,19 +268,19 @@
     <section id="withdraw" class="customer-section hidden">
       <div class="card">
         <h2>Withdrawal request</h2>
-
         <form id="withdrawal-form">
           <label>Amount</label>
-          <input type="number" id="withdrawal-amount" min="0.01" step="0.01" required>
+          <input name="amount" type="number" min="0.01" step="0.01" required>
 
           <label>Currency</label>
-          <select id="withdrawal-currency">
+          <select name="currency">
             <option value="AUD">AUD</option>
             <option value="USDT">USDT</option>
           </select>
 
           <label>Destination reference</label>
-          <input id="withdrawal-reference" maxlength="120" placeholder="Reference only — do not enter passwords or private keys">
+          <input name="reference" maxlength="120"
+            placeholder="Reference only; never enter passwords or private keys">
 
           <button class="primary" type="submit">Submit withdrawal request</button>
         </form>
@@ -297,16 +290,15 @@
     <section id="transfer" class="customer-section hidden">
       <div class="card">
         <h2>Transfer request</h2>
-
         <form id="transfer-form">
           <label>Recipient reference</label>
-          <input id="recipient-reference" maxlength="120" required>
+          <input name="recipient_reference" maxlength="120" required>
 
           <label>Amount</label>
-          <input type="number" id="transfer-amount" min="0.01" step="0.01" required>
+          <input name="amount" type="number" min="0.01" step="0.01" required>
 
           <label>Currency</label>
-          <select id="transfer-currency">
+          <select name="currency">
             <option value="AUD">AUD</option>
             <option value="USDT">USDT</option>
           </select>
@@ -328,9 +320,9 @@
     <section id="support" class="customer-section hidden">
       <div class="card">
         <h2>Customer support</h2>
-
         <form id="support-form">
-          <textarea id="support-message" rows="5" maxlength="3000" placeholder="How can we help you?" required></textarea>
+          <textarea name="message" rows="5" maxlength="3000"
+            placeholder="How can we help you?" required></textarea>
           <button class="primary" type="submit">Send message</button>
         </form>
       </div>
@@ -339,6 +331,8 @@
   </section>
 </main>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="customer.js"></script>
+
 </body>
 </html>
