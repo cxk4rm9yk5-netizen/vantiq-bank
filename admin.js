@@ -1,6 +1,6 @@
 
 // ============================================
-// VANTIQ BANK — OWNER ADMIN DASHBOARD
+// VANTIQ BANK - OWNER ADMINISTRATION
 // ============================================
 
 const SUPABASE_URL =
@@ -12,13 +12,12 @@ const SUPABASE_PUBLISHABLE_KEY =
 const OWNER_USER_ID =
   "ed65ab3a-e522-422c-b292-99f9b60e55c1";
 
-// Connect to Supabase
 const client = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_PUBLISHABLE_KEY
 );
 
-// Page elements
+// Elements
 const loginForm = document.getElementById("admin-login");
 const loginButton = document.getElementById("login-button");
 const loginMessage = document.getElementById("admin-message");
@@ -27,7 +26,6 @@ const adminAccount = document.getElementById("admin-account");
 const logoutButton = document.getElementById("logout-button");
 const dashboardMessage = document.getElementById("dashboard-message");
 
-// Allowed request statuses
 const allowedStatuses = {
   deposit_requests: ["approved", "rejected"],
   withdrawal_requests: ["approved", "rejected"],
@@ -35,7 +33,9 @@ const allowedStatuses = {
   support_messages: ["in_progress", "closed"]
 };
 
-// Escape database content before inserting into HTML
+let loadingDashboard = false;
+
+// Safely display database content
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
     "&": "&amp;",
@@ -47,28 +47,28 @@ function escapeHTML(value) {
 }
 
 function showLoginMessage(message) {
-  if (loginMessage) loginMessage.textContent = message;
+  loginMessage.textContent = message;
 }
 
 function showDashboardMessage(message) {
-  if (dashboardMessage) dashboardMessage.textContent = message;
+  dashboardMessage.textContent = message;
 }
 
 function showLogin() {
-  loginForm?.classList.remove("hidden");
-  if (adminPanel) adminPanel.classList.add("hidden");
+  loginForm.classList.remove("hidden");
+  adminPanel.classList.add("hidden");
 }
 
 function showDashboard(user) {
-  loginForm?.classList.add("hidden");
-  adminPanel?.classList.remove("hidden");
-
-  if (adminAccount) {
-    adminAccount.textContent = user.email || "Owner account";
-  }
+  loginForm.classList.add("hidden");
+  adminPanel.classList.remove("hidden");
+  adminAccount.textContent = user.email || "Owner account";
 }
 
-// Verify owner account and database permission
+// ============================================
+// OWNER VERIFICATION
+// ============================================
+
 async function verifyOwner() {
   try {
     const { data, error } = await client.auth.getSession();
@@ -85,7 +85,7 @@ async function verifyOwner() {
     if (user.id !== OWNER_USER_ID) {
       await client.auth.signOut();
       showLogin();
-      showLoginMessage("Access denied. Unauthorised account.");
+      showLoginMessage("Access denied.");
       return false;
     }
 
@@ -107,17 +107,23 @@ async function verifyOwner() {
     return true;
 
   } catch (error) {
-    console.error("Owner verification error:", error);
+    console.error("Owner verification:", error);
+
     showLogin();
+
     showLoginMessage(
       "Verification error: " + error.message
     );
+
     return false;
   }
 }
 
-// Sign in
-loginForm?.addEventListener("submit", async event => {
+// ============================================
+// LOGIN
+// ============================================
+
+loginForm.addEventListener("submit", async event => {
   event.preventDefault();
 
   loginButton.disabled = true;
@@ -138,15 +144,21 @@ loginForm?.addEventListener("submit", async event => {
 
   } catch (error) {
     console.error("Login error:", error);
-    showLoginMessage("Login error: " + error.message);
+
+    showLoginMessage(
+      "Login error: " + error.message
+    );
 
   } finally {
     loginButton.disabled = false;
   }
 });
 
-// Sign out
-logoutButton?.addEventListener("click", async () => {
+// ============================================
+// LOGOUT
+// ============================================
+
+logoutButton.addEventListener("click", async () => {
   logoutButton.disabled = true;
 
   try {
@@ -158,14 +170,17 @@ logoutButton?.addEventListener("click", async () => {
     showLoginMessage("You have signed out.");
 
   } catch (error) {
-    showDashboardMessage("Sign-out error: " + error.message);
+    showDashboardMessage("Logout error: " + error.message);
 
   } finally {
     logoutButton.disabled = false;
   }
 });
 
-// Navigation
+// ============================================
+// NAVIGATION
+// ============================================
+
 document.querySelectorAll(".nav-button").forEach(button => {
   button.addEventListener("click", () => {
     const section = button.dataset.section;
@@ -174,7 +189,7 @@ document.querySelectorAll(".nav-button").forEach(button => {
       page.classList.add("hidden");
     });
 
-    document.getElementById(section)?.classList.remove("hidden");
+    document.getElementById(section).classList.remove("hidden");
 
     document.querySelectorAll(".nav-button").forEach(nav => {
       nav.classList.remove("active");
@@ -182,12 +197,15 @@ document.querySelectorAll(".nav-button").forEach(button => {
 
     button.classList.add("active");
 
-    const title = button.textContent.trim();
-    document.getElementById("page-title").textContent = title;
+    document.getElementById("page-title").textContent =
+      button.textContent.trim();
   });
 });
 
-// Format dates
+// ============================================
+// DATE FORMATTING
+// ============================================
+
 function formatDate(value) {
   if (!value) return "—";
 
@@ -198,17 +216,15 @@ function formatDate(value) {
   return date.toLocaleString();
 }
 
-// Display empty state
-function emptyTable(message) {
-  return `<p class="muted">${escapeHTML(message)}</p>`;
-}
+// ============================================
+// CUSTOMER TABLE
+// ============================================
 
-// Render customer records
 function renderCustomers(rows) {
   const container = document.getElementById("customers-table");
 
   if (!rows.length) {
-    container.innerHTML = emptyTable("No customer records found.");
+    container.innerHTML = "<p>No customer records found.</p>";
     return;
   }
 
@@ -236,152 +252,183 @@ function renderCustomers(rows) {
   `;
 }
 
-// Render request records
+// ============================================
+// REQUEST TABLES
+// ============================================
+
 function renderRequests(tableName, containerId, rows, columns) {
   const container = document.getElementById(containerId);
 
   if (!rows.length) {
-    container.innerHTML = emptyTable("No records found.");
+    container.innerHTML = "<p>No records found.</p>";
     return;
   }
-
-  const headings = columns.map(column =>
-    `<th>${escapeHTML(column.label)}</th>`
-  ).join("");
 
   container.innerHTML = `
     <table>
       <thead>
         <tr>
-          ${headings}
+          ${columns.map(column =>
+            `<th>${escapeHTML(column.label)}</th>`
+          ).join("")}
           <th>Status</th>
           <th>Created</th>
           <th>Actions</th>
         </tr>
       </thead>
       <tbody>
-        ${rows.map(row => {
-          const cells = columns.map(column =>
-            `<td>${escapeHTML(row[column.key] ?? "—")}</td>`
-          ).join("");
-
-          const options = allowedStatuses[tableName]
-            .filter(status => status !== row.status);
-
-          const actions = options.map(status => `
-            <button
-              class="action ${status === "rejected" ? "reject" : ""}"
-              data-table="${tableName}"
-              data-id="${escapeHTML(row.id)}"
-              data-status="${status}"
-            >
-              ${status.replace("_", " ")}
-            </button>
-          `).join("");
-
-          return `
-            <tr>
-              ${cells}
-              <td>${escapeHTML(row.status)}</td>
-              <td>${escapeHTML(formatDate(row.created_at))}</td>
-              <td>${actions || "No actions"}</td>
-            </tr>
-          `;
-        }).join("")}
+        ${rows.map(row => `
+          <tr>
+            ${columns.map(column =>
+              `<td>${escapeHTML(row[column.key] ?? "—")}</td>`
+            ).join("")}
+            <td>${escapeHTML(row.status)}</td>
+            <td>${escapeHTML(formatDate(row.created_at))}</td>
+            <td>
+              ${allowedStatuses[tableName]
+                .filter(status => status !== row.status)
+                .map(status => `
+                  <button
+                    class="action ${status === "rejected" ? "reject" : ""}"
+                    data-table="${tableName}"
+                    data-id="${escapeHTML(row.id)}"
+                    data-status="${status}"
+                  >
+                    ${status.replace("_", " ")}
+                  </button>
+                `).join("") || "No actions"}
+            </td>
+          </tr>
+        `).join("")}
       </tbody>
     </table>
   `;
 }
 
-// Load database records
+// ============================================
+// LOAD DATABASE RECORDS
+// ============================================
+
 async function loadDashboard() {
-  showDashboardMessage("Loading database records...");
+  if (loadingDashboard) return;
+
+  loadingDashboard = true;
+
+  showDashboardMessage("Connecting to database...");
+
+  const tables = [
+    "customer_profiles",
+    "deposit_requests",
+    "withdrawal_requests",
+    "transfer_requests",
+    "support_messages"
+  ];
 
   try {
+    const results = await Promise.all(
+      tables.map(async table => {
+        const { data, error } = await client
+          .from(table)
+          .select("*")
+          .order("created_at", { ascending: false });
+
+        if (error) {
+          throw new Error(table + ": " + error.message);
+        }
+
+        return data || [];
+      })
+    );
+
     const [
       customers,
       deposits,
       withdrawals,
       transfers,
       support
-    ] = await Promise.all([
-      client.from("customer_profiles").select("*").order("created_at", { ascending: false }),
-      client.from("deposit_requests").select("*").order("created_at", { ascending: false }),
-      client.from("withdrawal_requests").select("*").order("created_at", { ascending: false }),
-      client.from("transfer_requests").select("*").order("created_at", { ascending: false }),
-      client.from("support_messages").select("*").order("created_at", { ascending: false })
-    ]);
+    ] = results;
 
-    const results = [
-      customers, deposits, withdrawals, transfers, support
-    ];
+    document.getElementById("customer-count").textContent =
+      customers.length;
 
-    const failed = results.find(result => result.error);
+    document.getElementById("deposit-count").textContent =
+      deposits.length;
 
-    if (failed) throw failed.error;
+    document.getElementById("withdrawal-count").textContent =
+      withdrawals.length;
 
-    const customerRows = customers.data || [];
-    const depositRows = deposits.data || [];
-    const withdrawalRows = withdrawals.data || [];
-    const transferRows = transfers.data || [];
-    const supportRows = support.data || [];
-
-    // Real database counts
-    document.getElementById("customer-count").textContent = customerRows.length;
-    document.getElementById("deposit-count").textContent = depositRows.length;
-    document.getElementById("withdrawal-count").textContent = withdrawalRows.length;
-    document.getElementById("transfer-count").textContent = transferRows.length;
+    document.getElementById("transfer-count").textContent =
+      transfers.length;
 
     document.getElementById("support-count").textContent =
-      supportRows.filter(row => row.status === "open").length;
+      support.filter(row => row.status === "open").length;
 
-    // Customer records
-    renderCustomers(customerRows);
+    renderCustomers(customers);
 
-    // Deposit requests
-    renderRequests("deposit_requests", "deposits-table", depositRows, [
-      { key: "user_id", label: "Customer ID" },
-      { key: "amount", label: "Amount" },
-      { key: "currency", label: "Currency" },
-      { key: "reference", label: "Reference" }
-    ]);
-
-    // Withdrawal requests
-    renderRequests("withdrawal_requests", "withdrawals-table", withdrawalRows, [
-      { key: "user_id", label: "Customer ID" },
-      { key: "amount", label: "Amount" },
-      { key: "currency", label: "Currency" },
-      { key: "reference", label: "Reference" }
-    ]);
-
-    // Transfer requests
-    renderRequests("transfer_requests", "transfers-table", transferRows, [
-      { key: "sender_id", label: "Sender ID" },
-      { key: "recipient_reference", label: "Recipient reference" },
-      { key: "amount", label: "Amount" },
-      { key: "currency", label: "Currency" }
-    ]);
-
-    // Support messages
-    renderRequests("support_messages", "support-table", supportRows, [
-      { key: "user_id", label: "Customer ID" },
-      { key: "message", label: "Message" }
-    ]);
-
-    showDashboardMessage(
-      "Dashboard updated successfully. Records shown are from your database."
+    renderRequests(
+      "deposit_requests",
+      "deposits-table",
+      deposits,
+      [
+        { key: "user_id", label: "Customer ID" },
+        { key: "amount", label: "Amount" },
+        { key: "currency", label: "Currency" },
+        { key: "reference", label: "Reference" }
+      ]
     );
+
+    renderRequests(
+      "withdrawal_requests",
+      "withdrawals-table",
+      withdrawals,
+      [
+        { key: "user_id", label: "Customer ID" },
+        { key: "amount", label: "Amount" },
+        { key: "currency", label: "Currency" },
+        { key: "reference", label: "Reference" }
+      ]
+    );
+
+    renderRequests(
+      "transfer_requests",
+      "transfers-table",
+      transfers,
+      [
+        { key: "sender_id", label: "Sender ID" },
+        { key: "recipient_reference", label: "Recipient reference" },
+        { key: "amount", label: "Amount" },
+        { key: "currency", label: "Currency" }
+      ]
+    );
+
+    renderRequests(
+      "support_messages",
+      "support-table",
+      support,
+      [
+        { key: "user_id", label: "Customer ID" },
+        { key: "message", label: "Message" }
+      ]
+    );
+
+    showDashboardMessage("Database records loaded successfully.");
 
   } catch (error) {
-    console.error("Dashboard loading error:", error);
+    console.error("VANTIQ database error:", error);
 
     showDashboardMessage(
-      "Unable to load records: " + error.message
+      "Database error: " + error.message
     );
+
+  } finally {
+    loadingDashboard = false;
   }
 }
 
-// Handle request status updates
+// ============================================
+// UPDATE REQUEST STATUS
+// ============================================
+
 document.addEventListener("click", async event => {
   const button = event.target.closest("button[data-table]");
 
@@ -392,18 +439,17 @@ document.addEventListener("click", async event => {
   const status = button.dataset.status;
 
   if (!allowedStatuses[table]?.includes(status)) {
-    showDashboardMessage("Invalid status action.");
+    showDashboardMessage("Invalid action.");
     return;
   }
 
-  const confirmation = confirm(
-    `Change this record's status to "${status.replace("_", " ")}"? This will update its database record only; no money will move.`
+  const confirmed = confirm(
+    `Change this request status to ${status}?`
   );
 
-  if (!confirmation) return;
+  if (!confirmed) return;
 
   button.disabled = true;
-  showDashboardMessage("Updating request...");
 
   try {
     const { data, error } = await client
@@ -414,21 +460,27 @@ document.addEventListener("click", async event => {
 
     if (error) throw error;
 
-    if (!data || data.length === 0) {
-      throw new Error("No record was updated. Check its permissions.");
+    if (!data?.length) {
+      throw new Error("No record was updated.");
     }
 
-    showDashboardMessage("Request status updated.");
+    showDashboardMessage("Record status updated.");
+
     await loadDashboard();
 
   } catch (error) {
-    console.error("Request update error:", error);
+    console.error("Update error:", error);
+
     showDashboardMessage(
-      "Update failed: " + error.message
+      "Update error: " + error.message
     );
+
     button.disabled = false;
   }
 });
 
-// Check existing login when page opens
+// ============================================
+// INITIAL SESSION CHECK
+// ============================================
+
 verifyOwner();
