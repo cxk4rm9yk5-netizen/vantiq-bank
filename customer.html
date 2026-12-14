@@ -1,752 +1,992 @@
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>VANTIQ Bank | Customer Banking</title>
+const SUPABASE_URL = "https://xxwwhzsrmzdtigzsdfma.supabase.co";
+const SUPABASE_KEY = "sb_publishable_zj-NseBYEWurmx-MEA4lzQ_GRyhDnF8";
 
-  <style>
-    * {
-      box-sizing: border-box;
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const $ = (id) => document.getElementById(id);
+
+let currentUser = null;
+
+// ==========================================
+// DASHBOARD GREETING AND LIVE CLOCK
+// ==========================================
+
+function updateDashboardClock() {
+  const now = new Date();
+  const hour = now.getHours();
+
+  let greeting = "Good evening";
+
+  if (hour >= 5 && hour < 12) {
+    greeting = "Good morning";
+  } else if (hour >= 12 && hour < 17) {
+    greeting = "Good afternoon";
+  }
+
+  const greetingElement = $("greeting-message");
+  const clockElement = $("live-clock");
+  const dateElement = $("live-date");
+
+  if (greetingElement) {
+    greetingElement.textContent = greeting + ", welcome back!";
+  }
+
+  if (clockElement) {
+    clockElement.textContent = now.toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit"
+    });
+  }
+
+  if (dateElement) {
+    dateElement.textContent = now.toLocaleDateString([], {
+      weekday: "long",
+      year: "numeric",
+      month: "long",
+      day: "numeric"
+    });
+  }
+}
+
+updateDashboardClock();
+setInterval(updateDashboardClock, 1000);
+
+// ==========================================
+// GENERAL FUNCTIONS
+// ==========================================
+
+function showMessage(id, message, error = false) {
+  const element = $(id);
+  if (!element) return;
+
+  element.textContent = message;
+  element.style.color = error ? "#b42318" : "#16804a";
+}
+
+function formatUSDT(amount) {
+  return Number(amount).toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 8
+  });
+}
+
+function displayStatus(status) {
+  const labels = {
+    pending: "Pending",
+    approved: "Completed",
+    completed: "Completed",
+    rejected: "Rejected",
+    open: "Pending",
+    in_progress: "Pending",
+    closed: "Completed"
+  };
+
+  return labels[String(status || "").toLowerCase()] || status || "—";
+}
+
+function withTimeout(promise, milliseconds = 12000) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      setTimeout(() => {
+        reject(new Error("The request took too long. Please try again."));
+      }, milliseconds);
+    })
+  ]);
+}
+
+// ==========================================
+// DASHBOARD NAVIGATION
+// ==========================================
+
+function openSection(sectionId) {
+  document.querySelectorAll(".customer-section").forEach((section) => {
+    section.classList.add("hidden");
+  });
+
+  const section = $(sectionId);
+
+  if (section) {
+    section.classList.remove("hidden");
+  }
+
+  document.querySelectorAll(".menu-item").forEach((button) => {
+    button.classList.toggle(
+      "active",
+      button.dataset.section === sectionId
+    );
+  });
+
+  closeMenu();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+
+  if (sectionId === "transactions") {
+    loadAccountTransactions().catch((error) => {
+      console.error("TRANSACTION HISTORY ERROR:", error);
+    });
+  }
+
+  if (sectionId === "history") {
+    loadRequests().catch((error) => {
+      console.error("REQUEST HISTORY ERROR:", error);
+    });
+  }
+}
+
+function closeMenu() {
+  const panel = $("menu-panel");
+  const toggle = $("menu-toggle");
+
+  if (panel) panel.classList.add("hidden");
+
+  if (toggle) {
+    toggle.setAttribute("aria-expanded", "false");
+  }
+}
+
+if ($("menu-toggle")) {
+  $("menu-toggle").addEventListener("click", () => {
+    const panel = $("menu-panel");
+    if (!panel) return;
+
+    const isOpening = panel.classList.contains("hidden");
+
+    panel.classList.toggle("hidden");
+
+    $("menu-toggle").setAttribute(
+      "aria-expanded",
+      String(isOpening)
+    );
+  });
+}
+
+document.addEventListener("click", (event) => {
+  const panel = $("menu-panel");
+  const toggle = $("menu-toggle");
+
+  if (
+    panel &&
+    toggle &&
+    !panel.contains(event.target) &&
+    !toggle.contains(event.target)
+  ) {
+    closeMenu();
+  }
+});
+
+document.querySelectorAll("[data-section]").forEach((button) => {
+  button.addEventListener("click", () => {
+    openSection(button.dataset.section);
+  });
+});
+
+// ==========================================
+// LOAD ACCOUNT BALANCE
+// ==========================================
+
+async function loadAccount() {
+  if (!currentUser) return;
+
+  if ($("balance-amount")) {
+    $("balance-amount").textContent = "Loading balance...";
+  }
+
+  if ($("balance-updated")) {
+    $("balance-updated").textContent = "Checking your account...";
+  }
+
+  try {
+    const result = await withTimeout(
+      db
+        .from("customer_accounts")
+        .select("balance, currency, updated_at")
+        .eq("user_id", currentUser.id)
+        .maybeSingle()
+    );
+
+    const { data: account, error } = result;
+
+    if (error) throw error;
+
+    if (!account) {
+      $("balance-amount").textContent = "Account not found";
+      $("balance-updated").textContent =
+        "Please contact customer support.";
+
+      return;
     }
 
-    body {
-      margin: 0;
-      font-family: Arial, sans-serif;
-      background: #f3f6fb;
-      color: #17233b;
+    $("balance-amount").textContent =
+      (account.currency || "USDT") +
+      " " +
+      formatUSDT(account.balance);
+
+    $("balance-updated").textContent = account.updated_at
+      ? "Last updated: " +
+        new Date(account.updated_at).toLocaleString()
+      : "Your current account balance";
+
+    await loadAccountTransactions();
+
+  } catch (error) {
+    console.error("ACCOUNT ERROR:", error);
+
+    if ($("balance-amount")) {
+      $("balance-amount").textContent = "Unavailable";
     }
 
-    header {
-      background: #071a35;
-      color: white;
-      padding: 17px 25px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      box-shadow: 0 3px 12px rgba(0,0,0,.12);
+    if ($("balance-updated")) {
+      $("balance-updated").textContent = error.message;
     }
 
-    .brand {
-      font-size: 23px;
-      font-weight: bold;
-      letter-spacing: 3px;
+    showMessage(
+      "dashboard-message",
+      "Your balance could not be loaded. Please try Refresh balance.",
+      true
+    );
+  }
+}
+
+// ==========================================
+// TRANSACTION HISTORY DISPLAY
+// ==========================================
+
+function renderTransactions(containerId, records) {
+  const container = $(containerId);
+
+  if (!container) return;
+
+  container.replaceChildren();
+
+  if (!records || records.length === 0) {
+    const empty = document.createElement("p");
+    empty.textContent = "No transactions or transfer requests yet.";
+    container.appendChild(empty);
+    return;
+  }
+
+  const table = document.createElement("table");
+  const header = document.createElement("tr");
+
+  [
+    "Type",
+    "Amount",
+    "Details",
+    "Status",
+    "Date"
+  ].forEach((heading) => {
+    const th = document.createElement("th");
+    th.textContent = heading;
+    header.appendChild(th);
+  });
+
+  table.appendChild(header);
+
+  records.forEach((item) => {
+    const row = document.createElement("tr");
+
+    const isTransfer = item.record_type === "transfer_request";
+
+    const isCredit =
+      String(item.transaction_type).toLowerCase() === "credit";
+
+    const type = isTransfer
+      ? "Bank Transfer"
+      : isCredit
+        ? "Credit"
+        : "Debit";
+
+    const amount =
+      (isTransfer ? "" : isCredit ? "+" : "-") +
+      (item.currency || "USDT") +
+      " " +
+      formatUSDT(item.amount);
+
+    let details;
+
+    if (isTransfer) {
+      details = [
+        item.recipient_name,
+        item.bank_name,
+        item.bank_country,
+        item.iban || item.account_number,
+        item.swift_bic,
+        item.payment_description
+      ]
+        .filter(Boolean)
+        .join(" — ") || "External bank transfer";
+    } else {
+      details =
+        item.description ||
+        item.reference ||
+        "Account transaction";
     }
 
-    .gold {
-      color: #d9b66f;
-    }
+    const status = isTransfer
+      ? displayStatus(item.status)
+      : "Posted";
 
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
+    const values = [
+      type,
+      amount,
+      details,
+      status,
+      item.created_at
+        ? new Date(item.created_at).toLocaleString()
+        : "—"
+    ];
 
-    button {
-      padding: 12px 17px;
-      border: 0;
-      border-radius: 8px;
-      cursor: pointer;
-      font-weight: bold;
-      font-size: 14px;
-    }
+    values.forEach((value) => {
+      const cell = document.createElement("td");
+      cell.textContent = value || "—";
+      row.appendChild(cell);
+    });
 
-    button:disabled {
-      opacity: .6;
-      cursor: not-allowed;
-    }
+    table.appendChild(row);
+  });
 
-    .menu-toggle {
-      background: transparent;
-      color: white;
-      font-size: 28px;
-      padding: 5px 10px;
-    }
+  container.appendChild(table);
+}
 
-    .logout {
-      background: #d9b66f;
-      color: #071a35;
-    }
+// ==========================================
+// LOAD ACCOUNT TRANSACTIONS AND TRANSFERS
+// ==========================================
 
-    main {
-      max-width: 1150px;
-      margin: 32px auto;
-      padding: 0 22px;
-    }
+async function loadAccountTransactions() {
+  if (!currentUser) return;
 
-    .login-card {
-      max-width: 430px;
-      margin: 65px auto;
-      background: white;
-      padding: 32px;
-      border-radius: 15px;
-      box-shadow: 0 10px 35px rgba(0,0,0,.06);
+  [
+    "recent-transactions",
+    "all-transactions"
+  ].forEach((id) => {
+    if ($(id)) {
+      $(id).textContent = "Loading transactions...";
     }
+  });
 
-    input, select, textarea {
-      width: 100%;
-      padding: 14px;
-      margin: 8px 0 17px;
-      border: 1px solid #d9e0ea;
-      border-radius: 8px;
-      font: inherit;
-      background: white;
-    }
+  const [ledgerResult, transferResult] = await Promise.all([
+    withTimeout(
+      db
+        .from("account_transactions")
+        .select(
+          "transaction_type, amount, currency, reference, description, created_at"
+        )
+        .eq("user_id", currentUser.id)
+        .order("created_at", { ascending: false })
+        .limit(50)
+    ),
 
-    input:focus, select:focus, textarea:focus {
-      outline: 2px solid #d9b66f;
-      border-color: #d9b66f;
-    }
+    withTimeout(
+      db
+        .from("transfer_requests")
+        .select("*")
+        .eq("sender_id", currentUser.id)
+        .order("created_at", { ascending: false })
+        .limit(50)
+    )
+  ]);
 
-    label {
-      display: block;
-      font-size: 13px;
-      font-weight: bold;
-      color: #34435c;
-    }
+  if (ledgerResult.error) {
+    throw ledgerResult.error;
+  }
 
-    .primary {
-      background: #0b2040;
-      color: white;
-    }
+  if (transferResult.error) {
+    throw transferResult.error;
+  }
 
-    .primary:hover {
-      background: #16365f;
-    }
+  const ledgerRecords = (ledgerResult.data || []).map((item) => ({
+    ...item,
+    record_type: "account_transaction"
+  }));
 
-    .menu-panel {
-      position: absolute;
-      top: 67px;
-      right: 18px;
-      width: 245px;
-      background: white;
-      color: #17233b;
-      border: 1px solid #e5eaf1;
-      border-radius: 12px;
-      box-shadow: 0 12px 35px rgba(0,0,0,.18);
-      padding: 9px;
-      z-index: 30;
-    }
+  const transferRecords = (transferResult.data || []).map((item) => ({
+    ...item,
+    record_type: "transfer_request"
+  }));
 
-    .menu-panel button {
-      display: block;
-      width: 100%;
-      text-align: left;
-      background: transparent;
-      color: #17233b;
-      padding: 13px;
-      margin: 2px 0;
-    }
+  const combined = [
+    ...ledgerRecords,
+    ...transferRecords
+  ]
+    .sort((a, b) =>
+      new Date(b.created_at) - new Date(a.created_at)
+    )
+    .slice(0, 50);
 
-    .menu-panel button:hover,
-    .menu-panel button.active {
-      background: #edf2f8;
-      color: #0b2040;
-    }
+  renderTransactions(
+    "recent-transactions",
+    combined.slice(0, 5)
+  );
 
-    .menu-divider {
-      border: 0;
-      border-top: 1px solid #e5eaf1;
-      margin: 7px 0;
-    }
+  renderTransactions(
+    "all-transactions",
+    combined
+  );
+}
 
-    .welcome-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 15px;
-      margin-bottom: 22px;
-      flex-wrap: wrap;
-    }
+// ==========================================
+// CUSTOMER REQUEST HISTORY
+// ==========================================
 
-    .welcome-title {
-      font-size: 26px;
-      margin: 0 0 7px;
-      color: #0b2040;
-    }
+function renderRequestHistory(records) {
+  const history = $("request-history");
 
-    .welcome-subtitle {
-      color: #718096;
-      margin: 0;
-      font-size: 14px;
-    }
+  if (!history) return;
 
-    .clock-card {
-      background: white;
-      border: 1px solid #e5eaf1;
-      padding: 13px 18px;
-      border-radius: 12px;
-      text-align: right;
-      min-width: 170px;
-    }
+  history.replaceChildren();
 
-    .clock-time {
-      font-size: 21px;
-      font-weight: bold;
-      color: #0b2040;
-      margin: 0 0 5px;
-    }
+  if (!records || records.length === 0) {
+    const empty = document.createElement("p");
+    empty.textContent = "No requests yet.";
+    history.appendChild(empty);
+    return;
+  }
 
-    .clock-date {
-      color: #718096;
-      font-size: 12px;
-      margin: 0;
-    }
+  const table = document.createElement("table");
+  const header = document.createElement("tr");
 
-    .balance-card {
-      background: linear-gradient(125deg, #071a35, #173b65);
-      color: white;
-      padding: 30px;
-      border-radius: 17px;
-      margin-bottom: 23px;
-      box-shadow: 0 10px 25px rgba(7,26,53,.13);
-    }
+  [
+    "Type",
+    "Details",
+    "Status",
+    "Date"
+  ].forEach((heading) => {
+    const th = document.createElement("th");
+    th.textContent = heading;
+    header.appendChild(th);
+  });
 
-    .balance-label {
-      color: #c6d2e2;
-      font-size: 13px;
-      letter-spacing: 1.5px;
-    }
+  table.appendChild(header);
 
-    .balance-amount {
-      font-size: 36px;
-      overflow-wrap: anywhere;
-      margin: 14px 0;
-    }
+  records.forEach((item) => {
+    const row = document.createElement("tr");
 
-    .balance-card .muted {
-      color: #c6d2e2;
-    }
+    const type = item.requestType.replace("_requests", "");
 
-    .muted {
-      color: #718096;
-      font-size: 14px;
-    }
+    let details =
+      item.message ||
+      item.reference ||
+      item.recipient_reference ||
+      "Request";
 
-    .status {
-      color: #718096;
-      font-size: 14px;
-      overflow-wrap: anywhere;
-    }
+    if (item.amount !== undefined) {
+      details = `${item.amount} ${item.currency || ""}`;
 
-    .refresh-button {
-      background: rgba(255,255,255,.13);
-      color: white;
-      border: 1px solid rgba(255,255,255,.2);
-      margin-top: 9px;
-    }
-
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 16px;
-    }
-
-    .quick-actions {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 15px;
-      margin-bottom: 24px;
-    }
-
-    .action-button {
-      background: white;
-      color: #17233b;
-      border: 1px solid #e5eaf1;
-      padding: 21px 12px;
-      text-align: center;
-      border-radius: 13px;
-      box-shadow: 0 3px 12px rgba(0,0,0,.025);
-      transition: transform .2s, box-shadow .2s;
-    }
-
-    .action-button:hover {
-      transform: translateY(-3px);
-      box-shadow: 0 8px 20px rgba(0,0,0,.07);
-    }
-
-    .action-button span {
-      display: block;
-      font-size: 27px;
-      margin-bottom: 9px;
-      color: #b38b43;
-    }
-
-    .action-button small {
-      display: block;
-      color: #718096;
-      font-weight: normal;
-      margin-top: 6px;
-    }
-
-    .card {
-      background: white;
-      border: 1px solid #e5eaf1;
-      border-radius: 14px;
-      padding: 23px;
-      margin-bottom: 21px;
-      box-shadow: 0 3px 14px rgba(0,0,0,.025);
-    }
-
-    .card h2, .card h3 {
-      color: #0b2040;
-    }
-
-    .hidden {
-      display: none !important;
-    }
-
-    .customer-section {
-      margin-top: 10px;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      min-width: 580px;
-    }
-
-    th, td {
-      padding: 14px 11px;
-      text-align: left;
-      border-bottom: 1px solid #edf0f5;
-      font-size: 13px;
-      overflow-wrap: anywhere;
-    }
-
-    th {
-      color: #65738a;
-      background: #f8fafd;
-    }
-
-    .table-wrap {
-      overflow-x: auto;
-    }
-
-    .form-note {
-      background: #f7f9fc;
-      border: 1px solid #e5eaf1;
-      border-radius: 9px;
-      padding: 13px;
-      color: #718096;
-      font-size: 13px;
-      line-height: 1.6;
-      margin-bottom: 18px;
-    }
-
-    .section-heading {
-      margin-bottom: 20px;
-    }
-
-    footer {
-      text-align: center;
-      color: #8a96a8;
-      font-size: 12px;
-      padding: 25px 15px;
-    }
-
-    @media(max-width: 650px) {
-      main {
-        margin: 20px auto;
-        padding: 0 14px;
+      if (item.recipient_name) {
+        details += " — To: " + item.recipient_name;
+      } else if (item.recipient_reference) {
+        details += " — To: " + item.recipient_reference;
       }
 
-      header {
-        padding: 15px;
+      if (item.bank_name) {
+        details += " — " + item.bank_name;
       }
 
-      .brand {
-        font-size: 19px;
-      }
-
-      .welcome-title {
-        font-size: 22px;
-      }
-
-      .clock-card {
-        text-align: left;
-        width: 100%;
-      }
-
-      .balance-amount {
-        font-size: 28px;
-      }
-
-      .quick-actions {
-        gap: 8px;
-      }
-
-      .action-button {
-        padding: 16px 5px;
-        font-size: 12px;
-      }
-
-      .card {
-        padding: 17px;
-      }
-
-      .logout {
-        padding: 10px;
-        font-size: 12px;
+      if (item.bank_country) {
+        details += " (" + item.bank_country + ")";
       }
     }
-  </style>
-</head>
-
-<body>
-
-<header>
-  <div class="brand">VANTIQ <span class="gold">BANK</span></div>
-
-  <div class="header-actions">
-    <button id="menu-toggle" class="menu-toggle hidden"
-      type="button" aria-label="Open menu"
-      aria-expanded="false">☰</button>
-
-    <button id="logout-button" class="logout hidden"
-      type="button">Sign out</button>
-  </div>
-
-  <nav id="menu-panel" class="menu-panel hidden">
-    <button class="menu-item active" data-section="home" type="button">Overview</button>
-    <button class="menu-item" data-section="profile" type="button">My Profile</button>
-    <button class="menu-item" data-section="deposit" type="button">Deposit</button>
-    <button class="menu-item" data-section="withdraw" type="button">Withdrawal</button>
-    <button class="menu-item" data-section="transfer" type="button">Transfer</button>
-    <button class="menu-item" data-section="history" type="button">My Requests</button>
-    <button class="menu-item" data-section="transactions" type="button">Transaction History</button>
-    <button class="menu-item" data-section="support" type="button">Support</button>
-    <button class="menu-item" data-section="settings" type="button">Settings</button>
-    <hr class="menu-divider">
-    <button id="menu-logout" class="menu-item" type="button">Sign Out</button>
-  </nav>
-</header>
-
-<main>
-
-  <!-- LOGIN -->
-  <section id="login-section" class="login-card">
-    <h2>Welcome to VANTIQ</h2>
-    <p class="muted">Sign in to your customer account.</p>
-
-    <form id="login-form">
-      <label>Email address</label>
-      <input id="email" type="email"
-        placeholder="Email address" autocomplete="username" required>
-
-      <label>Password</label>
-      <input id="password" type="password"
-        placeholder="Password" autocomplete="current-password" required>
-
-      <button id="login-button" class="primary"
-        style="width:100%" type="submit">Sign in</button>
-    </form>
-
-    <p id="login-message" class="status" aria-live="polite"></p>
-
-    <p class="muted">
-      New customer? Contact VANTIQ support to request account access.
-    </p>
-  </section>
-
-  <!-- CUSTOMER DASHBOARD -->
-  <section id="customer-dashboard" class="hidden">
-
-    <!-- OVERVIEW -->
-    <section id="home" class="customer-section">
-
-      <div class="welcome-row">
-        <div>
-          <h1 id="greeting-message" class="welcome-title">
-            Welcome to VANTIQ
-          </h1>
-          <p class="welcome-subtitle">
-            Here's an overview of your account.
-          </p>
-        </div>
-
-        <div class="clock-card">
-          <p id="live-clock" class="clock-time">--:--:--</p>
-          <p id="live-date" class="clock-date">Loading date...</p>
-        </div>
-      </div>
-
-      <div class="balance-card">
-        <p class="balance-label">AVAILABLE BALANCE</p>
-        <h2 id="balance-amount" class="balance-amount">
-          Loading balance...
-        </h2>
-        <p class="muted" id="balance-updated">
-          Your current account balance
-        </p>
-        <button id="refresh-balance" class="refresh-button" type="button">
-          ↻ Refresh balance
-        </button>
-      </div>
-
-      <div class="quick-actions">
-
-        <button class="action-button" data-section="deposit" type="button">
-          <span>↓</span>
-          Deposit
-          <small>Add funds</small>
-        </button>
-
-        <button class="action-button" data-section="withdraw" type="button">
-          <span>↑</span>
-          Withdraw
-          <small>Request funds</small>
-        </button>
-
-        <button class="action-button" data-section="transfer" type="button">
-          <span>⇄</span>
-          Transfer
-          <small>Send funds</small>
-        </button>
-
-      </div>
-
-      <p id="dashboard-message" class="status" aria-live="polite"></p>
-
-      <div class="card">
-        <h3>Recent activity</h3>
-
-        <div id="recent-transactions" class="table-wrap">
-          <p>Loading transactions...</p>
-        </div>
-
-        <button class="primary" data-section="transactions" type="button">
-          View transaction history
-        </button>
-      </div>
-
-    </section>
-
-    <!-- PROFILE -->
-    <section id="profile" class="customer-section hidden">
-      <div class="card">
-        <h2>My Profile</h2>
-        <p id="profile-name">Name: —</p>
-        <p id="profile-email">Email: —</p>
-        <p id="profile-status">Account status: —</p>
-      </div>
-    </section>
-
-    <!-- DEPOSIT -->
-    <section id="deposit" class="customer-section hidden">
-      <div class="card">
-        <h2>Deposit request</h2>
-
-        <form id="deposit-form">
-          <label>Amount</label>
-          <input name="amount" type="number"
-            min="0.01" step="0.01" required>
-
-          <label>Currency</label>
-          <select name="currency" required>
-            <option value="AUD">AUD</option>
-            <option value="USDT">USDT</option>
-          </select>
-
-          <label>Payment reference</label>
-          <input name="reference" maxlength="120"
-            placeholder="Reference information">
-
-          <button class="primary" type="submit">
-            Submit deposit request
-          </button>
-        </form>
-      </div>
-    </section>
-
-    <!-- WITHDRAWAL -->
-    <section id="withdraw" class="customer-section hidden">
-      <div class="card">
-        <h2>Withdrawal request</h2>
-
-        <form id="withdrawal-form">
-          <label>Amount</label>
-          <input name="amount" type="number"
-            min="0.01" step="0.01" required>
-
-          <label>Currency</label>
-          <select name="currency" required>
-            <option value="AUD">AUD</option>
-            <option value="USDT">USDT</option>
-          </select>
-
-          <label>Destination reference</label>
-          <input name="reference" maxlength="120"
-            placeholder="Payment reference">
-
-          <button class="primary" type="submit">
-            Submit withdrawal request
-          </button>
-        </form>
-      </div>
-    </section>
-
-    <!-- BANK TRANSFER -->
-    <section id="transfer" class="customer-section hidden">
-      <div class="card">
-        <h2>Bank transfer</h2>
-
-        <p class="muted">
-          Enter the destination bank details for your transfer request.
-        </p>
-
-        <div class="form-note">
-          Transfer requests are recorded as Pending until they are processed.
-          Submitting this form does not itself send money to another bank.
-        </div>
-
-        <form id="transfer-form">
-
-          <label>Recipient full name</label>
-          <input name="recipient_name"
-            placeholder="Full name of account holder" required>
-
-          <label>Recipient country</label>
-          <input name="recipient_country"
-            placeholder="e.g. Australia, United Kingdom" required>
-
-          <label>Bank name</label>
-          <input name="bank_name"
-            placeholder="Destination bank name" required>
-
-          <label>Bank country</label>
-          <input name="bank_country"
-            placeholder="Country where the bank is located" required>
-
-          <label>Account number</label>
-          <input name="account_number"
-            placeholder="Bank account number">
-
-          <label>IBAN (if applicable)</label>
-          <input name="iban"
-            placeholder="International Bank Account Number">
-
-          <label>SWIFT / BIC code (if applicable)</label>
-          <input name="swift_bic"
-            placeholder="Bank SWIFT or BIC code">
-
-          <label>Transfer amount</label>
-          <input name="amount" type="number"
-            min="0.01" step="0.01" required>
-
-          <label>Currency</label>
-          <select name="currency" required>
-            <option value="AUD">AUD</option>
-            <option value="USDT">USDT</option>
-          </select>
-
-          <label>Payment description</label>
-          <input name="payment_description"
-            maxlength="250"
-            placeholder="Optional payment description">
-
-          <button class="primary" type="submit">
-            Submit bank transfer request
-          </button>
-
-        </form>
-      </div>
-    </section>
-
-    <!-- REQUEST HISTORY -->
-    <section id="history" class="customer-section hidden">
-      <div class="card">
-        <h2>My Requests</h2>
-
-        <div class="grid">
-          <div>
-            <p class="muted">Deposit requests</p>
-            <h2 id="deposit-total">0</h2>
-          </div>
-
-          <div>
-            <p class="muted">Withdrawal requests</p>
-            <h2 id="withdrawal-total">0</h2>
-          </div>
-
-          <div>
-            <p class="muted">Transfer requests</p>
-            <h2 id="transfer-total">0</h2>
-          </div>
-        </div>
-
-        <hr>
-
-        <h3>Request history</h3>
-
-        <div id="request-history" class="table-wrap">
-          <p>Loading requests...</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- TRANSACTION HISTORY -->
-    <section id="transactions" class="customer-section hidden">
-      <div class="card">
-        <h2>Transaction History</h2>
-
-        <p class="muted">
-          View posted account transactions and submitted bank transfer requests.
-        </p>
-
-        <div id="all-transactions" class="table-wrap">
-          <p>Loading transactions...</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- SUPPORT -->
-    <section id="support" class="customer-section hidden">
-      <div class="card">
-        <h2>Customer Support</h2>
-
-        <form id="support-form">
-          <label>Your message</label>
-          <textarea name="message" rows="5"
-            maxlength="3000"
-            placeholder="How can we help you?" required></textarea>
-
-          <button class="primary" type="submit">
-            Send message
-          </button>
-        </form>
-      </div>
-    </section>
-
-    <!-- SETTINGS -->
-    <section id="settings" class="customer-section hidden">
-      <div class="card">
-        <h2>Settings</h2>
-
-        <p class="muted">
-          Account settings and additional preferences will be available here.
-        </p>
-
-        <p class="muted">
-          For account security or profile changes, please contact VANTIQ support.
-        </p>
-      </div>
-    </section>
-
-  </section>
-</main>
-
-<footer>
-  VANTIQ BANK · Customer Portal
-</footer>
-
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="customer.js"></script>
-
-</body>
-</html>
+
+    const values = [
+      type.charAt(0).toUpperCase() + type.slice(1),
+      details,
+      displayStatus(item.status),
+      item.created_at
+        ? new Date(item.created_at).toLocaleString()
+        : "—"
+    ];
+
+    values.forEach((value) => {
+      const cell = document.createElement("td");
+      cell.textContent = value || "—";
+      row.appendChild(cell);
+    });
+
+    table.appendChild(row);
+  });
+
+  history.appendChild(table);
+}
+
+// ==========================================
+// LOAD ALL CUSTOMER REQUESTS
+// ==========================================
+
+async function loadRequests() {
+  if (!currentUser) return;
+
+  const tables = [
+    ["deposit_requests", "user_id"],
+    ["withdrawal_requests", "user_id"],
+    ["transfer_requests", "sender_id"],
+    ["support_messages", "user_id"]
+  ];
+
+  let allRecords = [];
+
+  for (const [tableName, ownerColumn] of tables) {
+    const { data, error } = await db
+      .from(tableName)
+      .select("*")
+      .eq(ownerColumn, currentUser.id)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("REQUEST LOAD ERROR:", tableName, error);
+
+      throw new Error(
+        tableName + ": " + error.message
+      );
+    }
+
+    const records = data || [];
+
+    allRecords = allRecords.concat(
+      records.map((item) => ({
+        ...item,
+        requestType: tableName
+      }))
+    );
+
+    if (
+      tableName === "deposit_requests" &&
+      $("deposit-total")
+    ) {
+      $("deposit-total").textContent = records.length;
+    }
+
+    if (
+      tableName === "withdrawal_requests" &&
+      $("withdrawal-total")
+    ) {
+      $("withdrawal-total").textContent = records.length;
+    }
+
+    if (
+      tableName === "transfer_requests" &&
+      $("transfer-total")
+    ) {
+      $("transfer-total").textContent = records.length;
+    }
+  }
+
+  allRecords.sort((a, b) =>
+    new Date(b.created_at) - new Date(a.created_at)
+  );
+
+  renderRequestHistory(allRecords);
+}
+
+// ==========================================
+// SUBMIT CUSTOMER REQUESTS
+// ==========================================
+
+async function submitRequest(event, tableName, ownerColumn) {
+  event.preventDefault();
+
+  if (!currentUser) {
+    showMessage(
+      "dashboard-message",
+      "Please sign in first.",
+      true
+    );
+
+    return;
+  }
+
+  const form = event.currentTarget;
+  const submitButton = form.querySelector(
+    'button[type="submit"]'
+  );
+
+  const originalText = submitButton.textContent;
+
+  submitButton.disabled = true;
+  submitButton.textContent = "Submitting...";
+
+  try {
+    const values = Object.fromEntries(
+      new FormData(form).entries()
+    );
+
+    const record = {
+      [ownerColumn]: currentUser.id
+    };
+
+    // DEPOSIT REQUEST
+    if (tableName === "deposit_requests") {
+      const amount = Number(values.amount);
+
+      if (!Number.isFinite(amount) || amount <= 0) {
+        throw new Error("Enter a valid deposit amount.");
+      }
+
+      record.amount = amount;
+      record.currency = values.currency;
+      record.reference = values.reference || null;
+      record.status = "pending";
+    }
+
+    // WITHDRAWAL REQUEST
+    if (tableName === "withdrawal_requests") {
+      const amount = Number(values.amount);
+
+      if (!Number.isFinite(amount) || amount <= 0) {
+        throw new Error("Enter a valid withdrawal amount.");
+      }
+
+      record.amount = amount;
+      record.currency = values.currency;
+      record.reference = values.reference || null;
+      record.status = "pending";
+    }
+
+    // AUSTRALIAN AND INTERNATIONAL BANK TRANSFER
+    if (tableName === "transfer_requests") {
+      const amount = Number(values.amount);
+
+      const recipientName =
+        String(values.recipient_name || "").trim();
+
+      const recipientCountry =
+        String(values.recipient_country || "").trim();
+
+      const bankName =
+        String(values.bank_name || "").trim();
+
+      const bankCountry =
+        String(values.bank_country || "").trim();
+
+      const accountNumber =
+        String(values.account_number || "").trim();
+
+      const iban =
+        String(values.iban || "").trim();
+
+      const swiftBic =
+        String(values.swift_bic || "").trim();
+
+      const description =
+        String(values.payment_description || "").trim();
+
+      if (!recipientName) {
+        throw new Error("Enter the recipient's full name.");
+      }
+
+      if (!recipientCountry) {
+        throw new Error("Enter the recipient's country.");
+      }
+
+      if (!bankName) {
+        throw new Error("Enter the destination bank name.");
+      }
+
+      if (!bankCountry) {
+        throw new Error("Enter the bank's country.");
+      }
+
+      if (!accountNumber && !iban) {
+        throw new Error("Enter an account number or IBAN.");
+      }
+
+      if (!Number.isFinite(amount) || amount <= 0) {
+        throw new Error("Enter a valid transfer amount.");
+      }
+
+      if (!values.currency) {
+        throw new Error("Select a transfer currency.");
+      }
+
+      record.amount = amount;
+      record.currency = values.currency;
+
+      record.recipient_name = recipientName;
+      record.recipient_country = recipientCountry;
+      record.bank_name = bankName;
+      record.bank_country = bankCountry;
+
+      record.account_number = accountNumber || null;
+      record.iban = iban || null;
+      record.swift_bic = swiftBic || null;
+
+      record.payment_description = description || null;
+
+      record.recipient_reference =
+        recipientName + " - " + bankName;
+
+      record.status = "pending";
+    }
+
+    // SUPPORT MESSAGE
+    if (tableName === "support_messages") {
+      const message = String(values.message || "").trim();
+
+      if (!message) {
+        throw new Error("Enter your support message.");
+      }
+
+      record.message = message;
+      record.status = "open";
+    }
+
+    const { error } = await db
+      .from(tableName)
+      .insert(record);
+
+    if (error) throw error;
+
+    form.reset();
+
+    // Refresh requests
+    await loadRequests();
+
+    // Refresh transaction history for transfer requests
+    if (tableName === "transfer_requests") {
+      await loadAccountTransactions();
+    }
+
+    // Show the customer their updated history
+    if (tableName === "support_messages") {
+      openSection("history");
+    } else {
+      openSection("history");
+    }
+
+    showMessage("dashboard-message", "");
+
+  } catch (error) {
+    console.error("SUBMISSION ERROR:", error);
+
+    showMessage(
+      "dashboard-message",
+      "Request error: " + error.message,
+      true
+    );
+
+  } finally {
+    submitButton.disabled = false;
+    submitButton.textContent = originalText;
+  }
+}
+
+// ==========================================
+// CUSTOMER LOGIN
+// ==========================================
+
+if ($("login-form")) {
+  $("login-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const loginButton = $("login-button");
+
+    loginButton.disabled = true;
+
+    showMessage("login-message", "Signing in...");
+
+    try {
+      const { error } = await db.auth.signInWithPassword({
+        email: $("email").value.trim(),
+        password: $("password").value
+      });
+
+      if (error) throw error;
+
+      await startPortal();
+
+      showMessage("login-message", "");
+
+    } catch (error) {
+      console.error("VANTIQ LOGIN ERROR:", error);
+
+      showMessage(
+        "login-message",
+        "Sign-in error: " + error.message,
+        true
+      );
+
+    } finally {
+      loginButton.disabled = false;
+    }
+  });
+}
+
+// ==========================================
+// CUSTOMER LOGOUT
+// ==========================================
+
+async function signOutCustomer() {
+  const { error } = await db.auth.signOut();
+
+  if (error) {
+    showMessage(
+      "dashboard-message",
+      error.message,
+      true
+    );
+
+    return;
+  }
+
+  currentUser = null;
+
+  closeMenu();
+
+  await startPortal();
+}
+
+if ($("logout-button")) {
+  $("logout-button").addEventListener(
+    "click",
+    signOutCustomer
+  );
+}
+
+if ($("menu-logout")) {
+  $("menu-logout").addEventListener(
+    "click",
+    signOutCustomer
+  );
+}
+
+// ==========================================
+// REFRESH BALANCE
+// ==========================================
+
+if ($("refresh-balance")) {
+  $("refresh-balance").addEventListener("click", () => {
+    loadAccount();
+  });
+}
+
+// ==========================================
+// FORM EVENT LISTENERS
+// ==========================================
+
+if ($("deposit-form")) {
+  $("deposit-form").addEventListener("submit", (event) => {
+    submitRequest(
+      event,
+      "deposit_requests",
+      "user_id"
+    );
+  });
+}
+
+if ($("withdrawal-form")) {
+  $("withdrawal-form").addEventListener("submit", (event) => {
+    submitRequest(
+      event,
+      "withdrawal_requests",
+      "user_id"
+    );
+  });
+}
+
+if ($("transfer-form")) {
+  $("transfer-form").addEventListener("submit", (event) => {
+    submitRequest(
+      event,
+      "transfer_requests",
+      "sender_id"
+    );
+  });
+}
+
+if ($("support-form")) {
+  $("support-form").addEventListener("submit", (event) => {
+    submitRequest(
+      event,
+      "support_messages",
+      "user_id"
+    );
+  });
+}
+
+// ==========================================
+// START CUSTOMER PORTAL
+// ==========================================
+
+async function startPortal() {
+  const { data, error } = await db.auth.getSession();
+
+  if (error) throw error;
+
+  currentUser = data.session?.user || null;
+
+  if (!currentUser) {
+    $("login-section").classList.remove("hidden");
+    $("customer-dashboard").classList.add("hidden");
+
+    if ($("logout-button")) {
+      $("logout-button").classList.add("hidden");
+    }
+
+    if ($("menu-toggle")) {
+      $("menu-toggle").classList.add("hidden");
+    }
+
+    closeMenu();
+
+    return;
+  }
+
+  const { data: profile, error: profileError } = await db
+    .from("customer_profiles")
+    .select("*")
+    .eq("id", currentUser.id)
+    .maybeSingle();
+
+  if (profileError) {
+    throw new Error(
+      "Could not load customer profile: " +
+      profileError.message
+    );
+  }
+
+  if (!profile) {
+    await db.auth.signOut();
+
+    currentUser = null;
+
+    throw new Error("Customer profile not found.");
+  }
+
+  $("login-section").classList.add("hidden");
+  $("customer-dashboard").classList.remove("hidden");
+
+  $("logout-button").classList.remove("hidden");
+  $("menu-toggle").classList.remove("hidden");
+
+  $("profile-name").textContent =
+    "Name: " + (profile.full_name || "—");
+
+  $("profile-email").textContent =
+    "Email: " + (profile.email || currentUser.email || "—");
+
+  $("profile-status").textContent =
+    "Account status: " +
+    (profile.account_status || "active");
+
+  updateDashboardClock();
+
+  openSection("home");
+
+  await loadAccount();
+  await loadRequests();
+}
+
+// ==========================================
+// INITIALIZE PORTAL
+// ==========================================
+
+startPortal().catch((error) => {
+  console.error("VANTIQ STARTUP ERROR:", error);
+
+  showMessage(
+    "login-message",
+    "Portal error: " + error.message,
+    true
+  );
+});
