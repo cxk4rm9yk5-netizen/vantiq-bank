@@ -12,6 +12,9 @@ const SUPABASE_PUBLISHABLE_KEY =
 const OWNER_USER_ID =
   "ed65ab3a-e522-422c-b292-99f9b60e55c1";
 
+const CONVERSION_CUSTOMER_ID =
+  "0b4c70ae-3115-457b-aa8a-7d3d19eef083";
+
 const client = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_PUBLISHABLE_KEY
@@ -80,14 +83,17 @@ function formatDate(value) {
   return date.toLocaleString();
 }
 
-function formatUSDT(value) {
+function formatMoney(value, currency = "USDT") {
   const amount = Number(value);
 
   if (!Number.isFinite(amount)) {
-    return "0.00000000 USDT";
+    return `0.00 ${currency}`;
   }
 
-  return `${amount.toFixed(8)} USDT`;
+  return `${amount.toLocaleString("en-AU", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  })} ${currency}`;
 }
 
 function customerName(userId) {
@@ -283,7 +289,7 @@ function renderCustomers(rows) {
           <th>Name</th>
           <th>Email</th>
           <th>Account status</th>
-          <th>USDT balance</th>
+          <th>Balance</th>
           <th>Balance controls</th>
           <th>Created</th>
         </tr>
@@ -293,6 +299,12 @@ function renderCustomers(rows) {
         ${rows.map(row => {
           const account = accountByUser.get(row.id);
           const balance = account ? account.balance : 0;
+          const currency = account?.currency || "USDT";
+
+          const canConvert =
+            row.id === CONVERSION_CUSTOMER_ID &&
+            currency === "USDT" &&
+            Number(balance) === 100000;
 
           return `
             <tr>
@@ -303,7 +315,7 @@ function renderCustomers(rows) {
               <td>${escapeHTML(row.account_status || "—")}</td>
 
               <td>
-                <strong>${escapeHTML(formatUSDT(balance))}</strong>
+                <strong>${escapeHTML(formatMoney(balance, currency))}</strong>
               </td>
 
               <td>
@@ -318,6 +330,13 @@ function renderCustomers(rows) {
                   data-user-id="${escapeHTML(row.id)}">
                   Deduct money
                 </button>
+
+                ${canConvert ? `
+                  <button class="action"
+                    data-convert-usdt="${escapeHTML(row.id)}">
+                    Convert USDT to AUD
+                  </button>
+                ` : ""}
               </td>
 
               <td>${escapeHTML(formatDate(row.created_at))}</td>
@@ -377,7 +396,9 @@ function renderAccountTransactions() {
 
             <td>${escapeHTML(row.transaction_type)}</td>
 
-            <td>${escapeHTML(formatUSDT(row.amount))}</td>
+            <td>
+              ${escapeHTML(formatMoney(row.amount, row.currency))}
+            </td>
 
             <td>
               ${escapeHTML(row.description || row.reference || "—")}
@@ -405,8 +426,14 @@ async function adjustCustomerBalance(userId, action) {
     return;
   }
 
+  const account = customerAccounts.find(
+    row => row.user_id === userId
+  );
+
+  const currency = account?.currency || "USDT";
+
   const amountText = prompt(
-    `${action === "credit" ? "Amount to ADD" : "Amount to DEDUCT"} for ${customer.email} (USDT):`
+    `${action === "credit" ? "Amount to ADD" : "Amount to DEDUCT"} for ${customer.email} (${currency}):`
   );
 
   if (amountText === null) return;
@@ -435,7 +462,7 @@ async function adjustCustomerBalance(userId, action) {
   }
 
   const confirmed = confirm(
-    `${action === "credit" ? "Add" : "Deduct"} ${formatUSDT(amount)} ${action === "credit" ? "to" : "from"} ${customer.email}'s balance?`
+    `${action === "credit" ? "Add" : "Deduct"} ${formatMoney(amount, currency)} ${action === "credit" ? "to" : "from"} ${customer.email}'s balance?`
   );
 
   if (!confirmed) return;
@@ -455,7 +482,7 @@ async function adjustCustomerBalance(userId, action) {
   if (error) throw error;
 
   showDashboardMessage(
-    `Balance updated. New balance: ${formatUSDT(data)}`
+    `Balance updated. New balance: ${formatMoney(data, currency)}`
   );
 
   await loadDashboard();
@@ -682,7 +709,80 @@ async function loadDashboard() {
 
 document.addEventListener("click", async event => {
 
+  // ==========================================
+  // CONVERT CUSTOMER USDT TO AUD
+  // ==========================================
+
+  const convertButton = event.target.closest(
+    "button[data-convert-usdt]"
+  );
+
+  if (convertButton) {
+    const userId = convertButton.dataset.convertUsdt;
+
+    if (userId !== CONVERSION_CUSTOMER_ID) {
+      showDashboardMessage("Invalid conversion customer.");
+      return;
+    }
+
+    const account = customerAccounts.find(
+      row => row.user_id === userId
+    );
+
+    if (
+      !account ||
+      account.currency !== "USDT" ||
+      Number(account.balance) !== 100000
+    ) {
+      showDashboardMessage(
+        "The account no longer matches the required conversion balance."
+      );
+      return;
+    }
+
+    const confirmed = confirm(
+      "Convert 100,000 USDT into 150,000 AUD at the agreed fixed rate of 1 USDT = 1.50 AUD? This action cannot be automatically reversed."
+    );
+
+    if (!confirmed) return;
+
+    convertButton.disabled = true;
+
+    showDashboardMessage("Processing currency conversion...");
+
+    try {
+      const { data, error } = await client.rpc(
+        "admin_convert_usdt_to_aud",
+        {
+          p_user_id: userId
+        }
+      );
+
+      if (error) throw error;
+
+      showDashboardMessage(
+        "Conversion successful. Customer balance is now A$150,000.00. Conversion ID: " + data
+      );
+
+      await loadDashboard();
+
+    } catch (error) {
+      console.error("Currency conversion error:", error);
+
+      showDashboardMessage(
+        "Conversion error: " + error.message
+      );
+
+      convertButton.disabled = false;
+    }
+
+    return;
+  }
+
+  // ==========================================
   // ADD OR DEDUCT BALANCE
+  // ==========================================
+
   const balanceButton = event.target.closest(
     "button[data-balance-action]"
   );
@@ -710,7 +810,10 @@ document.addEventListener("click", async event => {
     return;
   }
 
+  // ==========================================
   // COMPLETE AND CREDIT DEPOSIT
+  // ==========================================
+
   const completeDepositButton = event.target.closest(
     "button[data-complete-deposit]"
   );
@@ -742,7 +845,7 @@ document.addEventListener("click", async event => {
       if (error) throw error;
 
       showDashboardMessage(
-        `Deposit completed. Customer balance is now ${formatUSDT(data)}.`
+        `Deposit completed. Customer balance is now ${formatMoney(data, "USDT")}.`
       );
 
       await loadDashboard();
@@ -760,7 +863,10 @@ document.addEventListener("click", async event => {
     return;
   }
 
+  // ==========================================
   // UPDATE REQUEST STATUS
+  // ==========================================
+
   const statusButton = event.target.closest(
     "button[data-table]"
   );
