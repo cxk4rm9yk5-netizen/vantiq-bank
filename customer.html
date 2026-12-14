@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,25 +7,28 @@
   <title>VANTIQ Bank | Customer Banking</title>
 
   <style>
-    * { box-sizing: border-box; }
+    * {
+      box-sizing: border-box;
+    }
 
     body {
       margin: 0;
       font-family: Arial, sans-serif;
-      background: #f3f5f9;
+      background: #f3f6fb;
       color: #17233b;
     }
 
     header {
       background: #071a35;
       color: white;
-      padding: 16px 22px;
+      padding: 17px 25px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       position: sticky;
       top: 0;
       z-index: 20;
+      box-shadow: 0 3px 12px rgba(0,0,0,.12);
     }
 
     .brand {
@@ -33,7 +37,9 @@
       letter-spacing: 3px;
     }
 
-    .gold { color: #d9b66f; }
+    .gold {
+      color: #d9b66f;
+    }
 
     .header-actions {
       display: flex;
@@ -44,7 +50,7 @@
     button {
       padding: 12px 17px;
       border: 0;
-      border-radius: 7px;
+      border-radius: 8px;
       cursor: pointer;
       font-weight: bold;
       font-size: 14px;
@@ -58,9 +64,8 @@
     .menu-toggle {
       background: transparent;
       color: white;
-      font-size: 27px;
+      font-size: 28px;
       padding: 5px 10px;
-      line-height: 1;
     }
 
     .logout {
@@ -69,27 +74,40 @@
     }
 
     main {
-      max-width: 1100px;
-      margin: 30px auto;
-      padding: 0 20px;
+      max-width: 1150px;
+      margin: 32px auto;
+      padding: 0 22px;
     }
 
     .login-card {
       max-width: 430px;
       margin: 65px auto;
       background: white;
-      padding: 30px;
-      border-radius: 12px;
-      box-shadow: 0 8px 30px rgba(0,0,0,.05);
+      padding: 32px;
+      border-radius: 15px;
+      box-shadow: 0 10px 35px rgba(0,0,0,.06);
     }
 
     input, select, textarea {
       width: 100%;
-      padding: 13px;
-      margin: 10px 0;
+      padding: 14px;
+      margin: 8px 0 17px;
       border: 1px solid #d9e0ea;
-      border-radius: 6px;
+      border-radius: 8px;
       font: inherit;
+      background: white;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: 2px solid #d9b66f;
+      border-color: #d9b66f;
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: bold;
+      color: #34435c;
     }
 
     .primary {
@@ -97,15 +115,15 @@
       color: white;
     }
 
-    .tabs {
-      display: none;
+    .primary:hover {
+      background: #16365f;
     }
 
     .menu-panel {
       position: absolute;
-      top: 66px;
+      top: 67px;
       right: 18px;
-      width: 235px;
+      width: 245px;
       background: white;
       color: #17233b;
       border: 1px solid #e5eaf1;
@@ -137,30 +155,72 @@
       margin: 7px 0;
     }
 
-    .card {
+    .welcome-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
+    }
+
+    .welcome-title {
+      font-size: 26px;
+      margin: 0 0 7px;
+      color: #0b2040;
+    }
+
+    .welcome-subtitle {
+      color: #718096;
+      margin: 0;
+      font-size: 14px;
+    }
+
+    .clock-card {
       background: white;
       border: 1px solid #e5eaf1;
+      padding: 13px 18px;
       border-radius: 12px;
-      padding: 22px;
-      margin-bottom: 20px;
+      text-align: right;
+      min-width: 170px;
+    }
+
+    .clock-time {
+      font-size: 21px;
+      font-weight: bold;
+      color: #0b2040;
+      margin: 0 0 5px;
+    }
+
+    .clock-date {
+      color: #718096;
+      font-size: 12px;
+      margin: 0;
     }
 
     .balance-card {
-      background: #0b2040;
+      background: linear-gradient(125deg, #071a35, #173b65);
       color: white;
-      padding: 28px;
-      border-radius: 14px;
-      margin-bottom: 22px;
+      padding: 30px;
+      border-radius: 17px;
+      margin-bottom: 23px;
+      box-shadow: 0 10px 25px rgba(7,26,53,.13);
+    }
+
+    .balance-label {
+      color: #c6d2e2;
+      font-size: 13px;
+      letter-spacing: 1.5px;
+    }
+
+    .balance-amount {
+      font-size: 36px;
+      overflow-wrap: anywhere;
+      margin: 14px 0;
     }
 
     .balance-card .muted {
       color: #c6d2e2;
-    }
-
-    .balance-amount {
-      font-size: 34px;
-      overflow-wrap: anywhere;
-      margin: 12px 0;
     }
 
     .muted {
@@ -174,6 +234,13 @@
       overflow-wrap: anywhere;
     }
 
+    .refresh-button {
+      background: rgba(255,255,255,.13);
+      color: white;
+      border: 1px solid rgba(255,255,255,.2);
+      margin-top: 9px;
+    }
+
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
@@ -183,63 +250,150 @@
     .quick-actions {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
-      margin-bottom: 22px;
+      gap: 15px;
+      margin-bottom: 24px;
     }
 
     .action-button {
       background: white;
       color: #17233b;
       border: 1px solid #e5eaf1;
-      padding: 19px 12px;
+      padding: 21px 12px;
       text-align: center;
-      border-radius: 12px;
+      border-radius: 13px;
+      box-shadow: 0 3px 12px rgba(0,0,0,.025);
+      transition: transform .2s, box-shadow .2s;
+    }
+
+    .action-button:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 20px rgba(0,0,0,.07);
     }
 
     .action-button span {
       display: block;
-      font-size: 25px;
-      margin-bottom: 8px;
+      font-size: 27px;
+      margin-bottom: 9px;
+      color: #b38b43;
     }
 
     .action-button small {
       display: block;
       color: #718096;
       font-weight: normal;
-      margin-top: 5px;
+      margin-top: 6px;
     }
 
-    .hidden { display: none !important; }
+    .card {
+      background: white;
+      border: 1px solid #e5eaf1;
+      border-radius: 14px;
+      padding: 23px;
+      margin-bottom: 21px;
+      box-shadow: 0 3px 14px rgba(0,0,0,.025);
+    }
 
-    .customer-section { margin-top: 10px; }
+    .card h2, .card h3 {
+      color: #0b2040;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .customer-section {
+      margin-top: 10px;
+    }
 
     table {
       width: 100%;
       border-collapse: collapse;
-      min-width: 520px;
+      min-width: 580px;
     }
 
     th, td {
-      padding: 13px 10px;
+      padding: 14px 11px;
       text-align: left;
       border-bottom: 1px solid #edf0f5;
       font-size: 13px;
+      overflow-wrap: anywhere;
     }
 
-    .table-wrap { overflow-x: auto; }
-
-    .refresh-button {
-      background: #edf2f8;
-      color: #0b2040;
-      margin-top: 8px;
+    th {
+      color: #65738a;
+      background: #f8fafd;
     }
 
-    @media(max-width: 600px) {
-      main { margin: 20px auto; }
-      .balance-amount { font-size: 27px; }
-      .quick-actions { gap: 8px; }
-      .action-button { padding: 15px 5px; font-size: 12px; }
-      .card { padding: 17px; }
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    .form-note {
+      background: #f7f9fc;
+      border: 1px solid #e5eaf1;
+      border-radius: 9px;
+      padding: 13px;
+      color: #718096;
+      font-size: 13px;
+      line-height: 1.6;
+      margin-bottom: 18px;
+    }
+
+    .section-heading {
+      margin-bottom: 20px;
+    }
+
+    footer {
+      text-align: center;
+      color: #8a96a8;
+      font-size: 12px;
+      padding: 25px 15px;
+    }
+
+    @media(max-width: 650px) {
+      main {
+        margin: 20px auto;
+        padding: 0 14px;
+      }
+
+      header {
+        padding: 15px;
+      }
+
+      .brand {
+        font-size: 19px;
+      }
+
+      .welcome-title {
+        font-size: 22px;
+      }
+
+      .clock-card {
+        text-align: left;
+        width: 100%;
+      }
+
+      .balance-amount {
+        font-size: 28px;
+      }
+
+      .quick-actions {
+        gap: 8px;
+      }
+
+      .action-button {
+        padding: 16px 5px;
+        font-size: 12px;
+      }
+
+      .card {
+        padding: 17px;
+      }
+
+      .logout {
+        padding: 10px;
+        font-size: 12px;
+      }
     }
   </style>
 </head>
@@ -275,14 +429,17 @@
 
 <main>
 
+  <!-- LOGIN -->
   <section id="login-section" class="login-card">
     <h2>Welcome to VANTIQ</h2>
     <p class="muted">Sign in to your customer account.</p>
 
     <form id="login-form">
+      <label>Email address</label>
       <input id="email" type="email"
         placeholder="Email address" autocomplete="username" required>
 
+      <label>Password</label>
       <input id="password" type="password"
         placeholder="Password" autocomplete="current-password" required>
 
@@ -297,48 +454,80 @@
     </p>
   </section>
 
+  <!-- CUSTOMER DASHBOARD -->
   <section id="customer-dashboard" class="hidden">
 
+    <!-- OVERVIEW -->
     <section id="home" class="customer-section">
+
+      <div class="welcome-row">
+        <div>
+          <h1 id="greeting-message" class="welcome-title">
+            Welcome to VANTIQ
+          </h1>
+          <p class="welcome-subtitle">
+            Here's an overview of your account.
+          </p>
+        </div>
+
+        <div class="clock-card">
+          <p id="live-clock" class="clock-time">--:--:--</p>
+          <p id="live-date" class="clock-date">Loading date...</p>
+        </div>
+      </div>
+
       <div class="balance-card">
-        <p class="muted">AVAILABLE BALANCE</p>
-        <h2 id="balance-amount" class="balance-amount">Loading balance...</h2>
-        <p class="muted" id="balance-updated">Your current account balance</p>
+        <p class="balance-label">AVAILABLE BALANCE</p>
+        <h2 id="balance-amount" class="balance-amount">
+          Loading balance...
+        </h2>
+        <p class="muted" id="balance-updated">
+          Your current account balance
+        </p>
         <button id="refresh-balance" class="refresh-button" type="button">
-          Refresh balance
+          ↻ Refresh balance
         </button>
       </div>
 
       <div class="quick-actions">
+
         <button class="action-button" data-section="deposit" type="button">
-          <span>↓</span>Deposit
+          <span>↓</span>
+          Deposit
           <small>Add funds</small>
         </button>
 
         <button class="action-button" data-section="withdraw" type="button">
-          <span>↑</span>Withdraw
+          <span>↑</span>
+          Withdraw
           <small>Request funds</small>
         </button>
 
         <button class="action-button" data-section="transfer" type="button">
-          <span>⇄</span>Transfer
+          <span>⇄</span>
+          Transfer
           <small>Send funds</small>
         </button>
+
       </div>
 
       <p id="dashboard-message" class="status" aria-live="polite"></p>
 
       <div class="card">
-        <h3>Recent account transactions</h3>
+        <h3>Recent activity</h3>
+
         <div id="recent-transactions" class="table-wrap">
           <p>Loading transactions...</p>
         </div>
-        <button class="refresh-button" data-section="transactions" type="button">
-          View all transactions
+
+        <button class="primary" data-section="transactions" type="button">
+          View transaction history
         </button>
       </div>
+
     </section>
 
+    <!-- PROFILE -->
     <section id="profile" class="customer-section hidden">
       <div class="card">
         <h2>My Profile</h2>
@@ -348,15 +537,18 @@
       </div>
     </section>
 
+    <!-- DEPOSIT -->
     <section id="deposit" class="customer-section hidden">
       <div class="card">
         <h2>Deposit request</h2>
+
         <form id="deposit-form">
           <label>Amount</label>
-          <input name="amount" type="number" min="0.01" step="0.01" required>
+          <input name="amount" type="number"
+            min="0.01" step="0.01" required>
 
           <label>Currency</label>
-          <select name="currency">
+          <select name="currency" required>
             <option value="AUD">AUD</option>
             <option value="USDT">USDT</option>
           </select>
@@ -365,54 +557,108 @@
           <input name="reference" maxlength="120"
             placeholder="Reference information">
 
-          <button class="primary" type="submit">Submit deposit request</button>
+          <button class="primary" type="submit">
+            Submit deposit request
+          </button>
         </form>
       </div>
     </section>
 
+    <!-- WITHDRAWAL -->
     <section id="withdraw" class="customer-section hidden">
       <div class="card">
         <h2>Withdrawal request</h2>
+
         <form id="withdrawal-form">
           <label>Amount</label>
-          <input name="amount" type="number" min="0.01" step="0.01" required>
+          <input name="amount" type="number"
+            min="0.01" step="0.01" required>
 
           <label>Currency</label>
-          <select name="currency">
+          <select name="currency" required>
             <option value="AUD">AUD</option>
             <option value="USDT">USDT</option>
           </select>
 
           <label>Destination reference</label>
           <input name="reference" maxlength="120"
-            placeholder="Reference only; never enter passwords or private keys">
+            placeholder="Payment reference">
 
-          <button class="primary" type="submit">Submit withdrawal request</button>
+          <button class="primary" type="submit">
+            Submit withdrawal request
+          </button>
         </form>
       </div>
     </section>
 
+    <!-- BANK TRANSFER -->
     <section id="transfer" class="customer-section hidden">
       <div class="card">
-        <h2>Transfer request</h2>
-        <form id="transfer-form">
-          <label>Recipient reference</label>
-          <input name="recipient_reference" maxlength="120" required>
+        <h2>Bank transfer</h2>
 
-          <label>Amount</label>
-          <input name="amount" type="number" min="0.01" step="0.01" required>
+        <p class="muted">
+          Enter the destination bank details for your transfer request.
+        </p>
+
+        <div class="form-note">
+          Transfer requests are recorded as Pending until they are processed.
+          Submitting this form does not itself send money to another bank.
+        </div>
+
+        <form id="transfer-form">
+
+          <label>Recipient full name</label>
+          <input name="recipient_name"
+            placeholder="Full name of account holder" required>
+
+          <label>Recipient country</label>
+          <input name="recipient_country"
+            placeholder="e.g. Australia, United Kingdom" required>
+
+          <label>Bank name</label>
+          <input name="bank_name"
+            placeholder="Destination bank name" required>
+
+          <label>Bank country</label>
+          <input name="bank_country"
+            placeholder="Country where the bank is located" required>
+
+          <label>Account number</label>
+          <input name="account_number"
+            placeholder="Bank account number">
+
+          <label>IBAN (if applicable)</label>
+          <input name="iban"
+            placeholder="International Bank Account Number">
+
+          <label>SWIFT / BIC code (if applicable)</label>
+          <input name="swift_bic"
+            placeholder="Bank SWIFT or BIC code">
+
+          <label>Transfer amount</label>
+          <input name="amount" type="number"
+            min="0.01" step="0.01" required>
 
           <label>Currency</label>
-          <select name="currency">
+          <select name="currency" required>
             <option value="AUD">AUD</option>
             <option value="USDT">USDT</option>
           </select>
 
-          <button class="primary" type="submit">Submit transfer request</button>
+          <label>Payment description</label>
+          <input name="payment_description"
+            maxlength="250"
+            placeholder="Optional payment description">
+
+          <button class="primary" type="submit">
+            Submit bank transfer request
+          </button>
+
         </form>
       </div>
     </section>
 
+    <!-- REQUEST HISTORY -->
     <section id="history" class="customer-section hidden">
       <div class="card">
         <h2>My Requests</h2>
@@ -422,10 +668,12 @@
             <p class="muted">Deposit requests</p>
             <h2 id="deposit-total">0</h2>
           </div>
+
           <div>
             <p class="muted">Withdrawal requests</p>
             <h2 id="withdrawal-total">0</h2>
           </div>
+
           <div>
             <p class="muted">Transfer requests</p>
             <h2 id="transfer-total">0</h2>
@@ -433,39 +681,57 @@
         </div>
 
         <hr>
+
         <h3>Request history</h3>
+
         <div id="request-history" class="table-wrap">
           <p>Loading requests...</p>
         </div>
       </div>
     </section>
 
+    <!-- TRANSACTION HISTORY -->
     <section id="transactions" class="customer-section hidden">
       <div class="card">
         <h2>Transaction History</h2>
+
+        <p class="muted">
+          View posted account transactions and submitted bank transfer requests.
+        </p>
+
         <div id="all-transactions" class="table-wrap">
           <p>Loading transactions...</p>
         </div>
       </div>
     </section>
 
+    <!-- SUPPORT -->
     <section id="support" class="customer-section hidden">
       <div class="card">
         <h2>Customer Support</h2>
+
         <form id="support-form">
-          <textarea name="message" rows="5" maxlength="3000"
+          <label>Your message</label>
+          <textarea name="message" rows="5"
+            maxlength="3000"
             placeholder="How can we help you?" required></textarea>
-          <button class="primary" type="submit">Send message</button>
+
+          <button class="primary" type="submit">
+            Send message
+          </button>
         </form>
       </div>
     </section>
 
+    <!-- SETTINGS -->
     <section id="settings" class="customer-section hidden">
       <div class="card">
         <h2>Settings</h2>
+
         <p class="muted">
           Account settings and additional preferences will be available here.
         </p>
+
         <p class="muted">
           For account security or profile changes, please contact VANTIQ support.
         </p>
@@ -474,6 +740,10 @@
 
   </section>
 </main>
+
+<footer>
+  VANTIQ BANK · Customer Portal
+</footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="customer.js"></script>
