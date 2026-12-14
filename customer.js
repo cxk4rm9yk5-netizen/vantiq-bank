@@ -43,7 +43,7 @@ function withTimeout(promise, milliseconds = 12000) {
     new Promise((_, reject) => {
       setTimeout(() => {
         reject(new Error("The request took too long. Please try again."));
-      }, milliseconds)
+      }, milliseconds);
     })
   ]);
 }
@@ -80,19 +80,25 @@ function closeMenu() {
   if (toggle) toggle.setAttribute("aria-expanded", "false");
 }
 
-$("menu-toggle").addEventListener("click", () => {
-  const panel = $("menu-panel");
-  const isOpening = panel.classList.contains("hidden");
+if ($("menu-toggle")) {
+  $("menu-toggle").addEventListener("click", () => {
+    const panel = $("menu-panel");
+    if (!panel) return;
 
-  panel.classList.toggle("hidden");
-  $("menu-toggle").setAttribute("aria-expanded", String(isOpening));
-});
+    const isOpening = panel.classList.contains("hidden");
+
+    panel.classList.toggle("hidden");
+    $("menu-toggle").setAttribute("aria-expanded", String(isOpening));
+  });
+}
 
 document.addEventListener("click", (event) => {
   const panel = $("menu-panel");
   const toggle = $("menu-toggle");
 
   if (
+    panel &&
+    toggle &&
     !panel.contains(event.target) &&
     !toggle.contains(event.target)
   ) {
@@ -110,8 +116,13 @@ document.querySelectorAll("[data-section]").forEach((button) => {
 async function loadAccount() {
   if (!currentUser) return;
 
-  $("balance-amount").textContent = "Loading balance...";
-  $("balance-updated").textContent = "Checking your account...";
+  if ($("balance-amount")) {
+    $("balance-amount").textContent = "Loading balance...";
+  }
+
+  if ($("balance-updated")) {
+    $("balance-updated").textContent = "Checking your account...";
+  }
 
   try {
     const result = await withTimeout(
@@ -140,15 +151,18 @@ async function loadAccount() {
       ? "Last updated: " + new Date(account.updated_at).toLocaleString()
       : "Your current account balance";
 
-    loadAccountTransactions().catch((error) => {
-      console.error("TRANSACTION HISTORY ERROR:", error);
-    });
+    await loadAccountTransactions();
 
   } catch (error) {
     console.error("ACCOUNT ERROR:", error);
 
-    $("balance-amount").textContent = "Unavailable";
-    $("balance-updated").textContent = error.message;
+    if ($("balance-amount")) {
+      $("balance-amount").textContent = "Unavailable";
+    }
+
+    if ($("balance-updated")) {
+      $("balance-updated").textContent = error.message;
+    }
 
     showMessage(
       "dashboard-message",
@@ -158,7 +172,7 @@ async function loadAccount() {
   }
 }
 
-// Render account transactions
+// Render transaction history
 function renderTransactions(containerId, records) {
   const container = $(containerId);
   if (!container) return;
@@ -167,7 +181,7 @@ function renderTransactions(containerId, records) {
 
   if (!records || records.length === 0) {
     const empty = document.createElement("p");
-    empty.textContent = "No account transactions yet.";
+    empty.textContent = "No transactions or transfer requests yet.";
     container.appendChild(empty);
     return;
   }
@@ -175,7 +189,7 @@ function renderTransactions(containerId, records) {
   const table = document.createElement("table");
   const header = document.createElement("tr");
 
-  ["Type", "Amount", "Description", "Date"].forEach((heading) => {
+  ["Type", "Amount", "Details", "Status", "Date"].forEach((heading) => {
     const th = document.createElement("th");
     th.textContent = heading;
     header.appendChild(th);
@@ -186,18 +200,43 @@ function renderTransactions(containerId, records) {
   records.forEach((item) => {
     const row = document.createElement("tr");
 
+    const isTransfer = item.record_type === "transfer_request";
     const isCredit =
       String(item.transaction_type).toLowerCase() === "credit";
 
+    const type = isTransfer
+      ? "Bank Transfer"
+      : isCredit ? "Credit" : "Debit";
+
     const amount =
-      (isCredit ? "+" : "-") +
+      (isTransfer ? "" : isCredit ? "+" : "-") +
       (item.currency || "USDT") + " " +
       formatUSDT(item.amount);
 
+    let details;
+
+    if (isTransfer) {
+      details = [
+        item.recipient_name,
+        item.bank_name,
+        item.bank_country,
+        item.iban || item.account_number,
+        item.swift_bic,
+        item.payment_description
+      ].filter(Boolean).join(" — ") || "External bank transfer";
+    } else {
+      details = item.description || item.reference || "Account transaction";
+    }
+
+    const status = isTransfer
+      ? displayStatus(item.status)
+      : "Posted";
+
     const values = [
-      isCredit ? "Credit" : "Debit",
+      type,
       amount,
-      item.description || item.reference || "Account transaction",
+      details,
+      status,
       item.created_at
         ? new Date(item.created_at).toLocaleString()
         : "—"
@@ -215,27 +254,57 @@ function renderTransactions(containerId, records) {
   container.appendChild(table);
 }
 
-// Load account transactions
+// Load account transactions and transfer requests together
 async function loadAccountTransactions() {
   if (!currentUser) return;
 
   ["recent-transactions", "all-transactions"].forEach((id) => {
-    if ($(id)) $(id).textContent = "Loading transactions...";
+    if ($(id)) {
+      $(id).textContent = "Loading transactions...";
+    }
   });
 
-  const { data, error } = await withTimeout(
-    db
-      .from("account_transactions")
-      .select("transaction_type, amount, currency, reference, description, created_at")
-      .eq("user_id", currentUser.id)
-      .order("created_at", { ascending: false })
-      .limit(50)
-  );
+  const [ledgerResult, transferResult] = await Promise.all([
+    withTimeout(
+      db
+        .from("account_transactions")
+        .select("transaction_type, amount, currency, reference, description, created_at")
+        .eq("user_id", currentUser.id)
+        .order("created_at", { ascending: false })
+        .limit(50)
+    ),
 
-  if (error) throw error;
+    withTimeout(
+      db
+        .from("transfer_requests")
+        .select("*")
+        .eq("sender_id", currentUser.id)
+        .order("created_at", { ascending: false })
+        .limit(50)
+    )
+  ]);
 
-  renderTransactions("recent-transactions", (data || []).slice(0, 5));
-  renderTransactions("all-transactions", data || []);
+  if (ledgerResult.error) throw ledgerResult.error;
+  if (transferResult.error) throw transferResult.error;
+
+  const ledgerRecords = (ledgerResult.data || []).map((item) => ({
+    ...item,
+    record_type: "account_transaction"
+  }));
+
+  const transferRecords = (transferResult.data || []).map((item) => ({
+    ...item,
+    record_type: "transfer_request"
+  }));
+
+  const combined = [...ledgerRecords, ...transferRecords]
+    .sort((a, b) =>
+      new Date(b.created_at) - new Date(a.created_at)
+    )
+    .slice(0, 50);
+
+  renderTransactions("recent-transactions", combined.slice(0, 5));
+  renderTransactions("all-transactions", combined);
 }
 
 // Start customer portal
@@ -262,7 +331,9 @@ async function startPortal() {
     .maybeSingle();
 
   if (profileError) {
-    throw new Error("Could not load customer profile: " + profileError.message);
+    throw new Error(
+      "Could not load customer profile: " + profileError.message
+    );
   }
 
   if (!profile) {
@@ -287,21 +358,16 @@ async function startPortal() {
 
   openSection("home");
 
-  loadAccount();
+  await loadAccount();
 
-  loadRequests().catch((error) => {
-    console.error("REQUEST LOAD ERROR:", error);
-    showMessage(
-      "dashboard-message",
-      "Some request information could not be loaded: " + error.message,
-      true
-    );
-  });
+  await loadRequests();
 }
 
 // Render customer request history
 function renderRequestHistory(records) {
   const history = $("request-history");
+  if (!history) return;
+
   history.replaceChildren();
 
   if (!records || records.length === 0) {
@@ -336,8 +402,18 @@ function renderRequestHistory(records) {
     if (item.amount !== undefined) {
       details = `${item.amount} ${item.currency || ""}`;
 
-      if (item.recipient_reference) {
+      if (item.recipient_name) {
+        details += " — To: " + item.recipient_name;
+      } else if (item.recipient_reference) {
         details += " — To: " + item.recipient_reference;
+      }
+
+      if (item.bank_name) {
+        details += " — " + item.bank_name;
+      }
+
+      if (item.bank_country) {
+        details += " (" + item.bank_country + ")";
       }
     }
 
@@ -396,15 +472,15 @@ async function loadRequests() {
       }))
     );
 
-    if (tableName === "deposit_requests") {
+    if (tableName === "deposit_requests" && $("deposit-total")) {
       $("deposit-total").textContent = records.length;
     }
 
-    if (tableName === "withdrawal_requests") {
+    if (tableName === "withdrawal_requests" && $("withdrawal-total")) {
       $("withdrawal-total").textContent = records.length;
     }
 
-    if (tableName === "transfer_requests") {
+    if (tableName === "transfer_requests" && $("transfer-total")) {
       $("transfer-total").textContent = records.length;
     }
   }
@@ -459,10 +535,22 @@ async function submitRequest(event, tableName, ownerColumn) {
 
     if (tableName === "transfer_requests") {
       const amount = Number(values.amount);
-      const recipient = String(values.recipient_reference || "").trim();
 
-      if (!recipient) {
-        throw new Error("Enter the recipient reference.");
+      const recipientName = String(values.recipient_name || "").trim();
+      const recipientCountry = String(values.recipient_country || "").trim();
+      const bankName = String(values.bank_name || "").trim();
+      const bankCountry = String(values.bank_country || "").trim();
+      const accountNumber = String(values.account_number || "").trim();
+      const iban = String(values.iban || "").trim();
+      const swiftBic = String(values.swift_bic || "").trim();
+      const description = String(values.payment_description || "").trim();
+
+      if (!recipientName || !recipientCountry || !bankName || !bankCountry) {
+        throw new Error("Complete the recipient and bank details.");
+      }
+
+      if (!accountNumber && !iban) {
+        throw new Error("Enter an account number or IBAN.");
       }
 
       if (!Number.isFinite(amount) || amount <= 0) {
@@ -471,7 +559,15 @@ async function submitRequest(event, tableName, ownerColumn) {
 
       record.amount = amount;
       record.currency = values.currency;
-      record.recipient_reference = recipient;
+      record.recipient_name = recipientName;
+      record.recipient_country = recipientCountry;
+      record.bank_name = bankName;
+      record.bank_country = bankCountry;
+      record.account_number = accountNumber || null;
+      record.iban = iban || null;
+      record.swift_bic = swiftBic || null;
+      record.payment_description = description || null;
+      record.recipient_reference = `${recipientName} - ${bankName}`;
       record.status = "pending";
     }
 
@@ -488,10 +584,13 @@ async function submitRequest(event, tableName, ownerColumn) {
 
     form.reset();
 
-    // Refresh history immediately after saving.
+    // Refresh both request history and transaction history.
     await loadRequests();
 
-    // Show the history instead of a generic success message.
+    if (tableName === "transfer_requests") {
+      await loadAccountTransactions();
+    }
+
     openSection("history");
 
     showMessage("dashboard-message", "");
@@ -512,39 +611,41 @@ async function submitRequest(event, tableName, ownerColumn) {
 }
 
 // Login
-$("login-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
+if ($("login-form")) {
+  $("login-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
 
-  const loginButton = $("login-button");
-  loginButton.disabled = true;
+    const loginButton = $("login-button");
+    loginButton.disabled = true;
 
-  showMessage("login-message", "Signing in...");
+    showMessage("login-message", "Signing in...");
 
-  try {
-    const { error } = await db.auth.signInWithPassword({
-      email: $("email").value.trim(),
-      password: $("password").value
-    });
+    try {
+      const { error } = await db.auth.signInWithPassword({
+        email: $("email").value.trim(),
+        password: $("password").value
+      });
 
-    if (error) throw error;
+      if (error) throw error;
 
-    await startPortal();
+      await startPortal();
 
-    showMessage("login-message", "");
+      showMessage("login-message", "");
 
-  } catch (error) {
-    console.error("VANTIQ LOGIN ERROR:", error);
+    } catch (error) {
+      console.error("VANTIQ LOGIN ERROR:", error);
 
-    showMessage(
-      "login-message",
-      "Sign-in error: " + error.message,
-      true
-    );
+      showMessage(
+        "login-message",
+        "Sign-in error: " + error.message,
+        true
+      );
 
-  } finally {
-    loginButton.disabled = false;
-  }
-});
+    } finally {
+      loginButton.disabled = false;
+    }
+  });
+}
 
 // Logout
 async function signOutCustomer() {
@@ -560,30 +661,45 @@ async function signOutCustomer() {
   await startPortal();
 }
 
-$("logout-button").addEventListener("click", signOutCustomer);
-$("menu-logout").addEventListener("click", signOutCustomer);
+if ($("logout-button")) {
+  $("logout-button").addEventListener("click", signOutCustomer);
+}
+
+if ($("menu-logout")) {
+  $("menu-logout").addEventListener("click", signOutCustomer);
+}
 
 // Refresh balance
-$("refresh-balance").addEventListener("click", () => {
-  loadAccount();
-});
+if ($("refresh-balance")) {
+  $("refresh-balance").addEventListener("click", () => {
+    loadAccount();
+  });
+}
 
 // Forms
-$("deposit-form").addEventListener("submit", (event) => {
-  submitRequest(event, "deposit_requests", "user_id");
-});
+if ($("deposit-form")) {
+  $("deposit-form").addEventListener("submit", (event) => {
+    submitRequest(event, "deposit_requests", "user_id");
+  });
+}
 
-$("withdrawal-form").addEventListener("submit", (event) => {
-  submitRequest(event, "withdrawal_requests", "user_id");
-});
+if ($("withdrawal-form")) {
+  $("withdrawal-form").addEventListener("submit", (event) => {
+    submitRequest(event, "withdrawal_requests", "user_id");
+  });
+}
 
-$("transfer-form").addEventListener("submit", (event) => {
-  submitRequest(event, "transfer_requests", "sender_id");
-});
+if ($("transfer-form")) {
+  $("transfer-form").addEventListener("submit", (event) => {
+    submitRequest(event, "transfer_requests", "sender_id");
+  });
+}
 
-$("support-form").addEventListener("submit", (event) => {
-  submitRequest(event, "support_messages", "user_id");
-});
+if ($("support-form")) {
+  $("support-form").addEventListener("submit", (event) => {
+    submitRequest(event, "support_messages", "user_id");
+  });
+}
 
 // Start portal
 startPortal().catch((error) => {
