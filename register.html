@@ -3,22 +3,22 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101a2b">
-  <title>Open an Account | VANTIQ Bank</title>
+  <title>Register | VANTIQ Bank</title>
   <link rel="stylesheet" href="styles.css">
 
   <style>
     body {
       margin: 0;
       background: #101a2b;
-      color: #fff;
+      color: white;
       font-family: Arial, sans-serif;
     }
 
     .register-wrapper {
-      max-width: 650px;
-      margin: 45px auto;
+      max-width: 680px;
+      margin: 40px auto;
       padding: 30px;
       background: #17243a;
       border: 1px solid #34445e;
@@ -27,8 +27,8 @@
     }
 
     .register-wrapper h1 {
-      margin-bottom: 10px;
       color: #e8bd65;
+      margin-bottom: 10px;
     }
 
     .register-wrapper p {
@@ -46,22 +46,21 @@
     .form-group {
       display: flex;
       flex-direction: column;
-      gap: 7px;
+      gap: 8px;
     }
 
     .form-group.full {
       grid-column: 1 / -1;
     }
 
-    .form-group label {
-      color: #e3eaf4;
+    label {
       font-size: 14px;
+      color: #e3eaf4;
     }
 
-    .form-group input,
-    .form-group select {
-      width: 100%;
+    input {
       box-sizing: border-box;
+      width: 100%;
       padding: 13px;
       border: 1px solid #465873;
       border-radius: 7px;
@@ -70,9 +69,25 @@
       font-size: 15px;
     }
 
-    .form-group input:focus,
-    .form-group select:focus {
+    input:focus {
       outline: 2px solid #d9ad55;
+    }
+
+    input[type="file"] {
+      font-size: 13px;
+    }
+
+    .document-note {
+      font-size: 12px;
+      color: #aebbd0;
+    }
+
+    .section-title {
+      grid-column: 1 / -1;
+      color: #e8bd65;
+      border-bottom: 1px solid #465873;
+      padding-bottom: 8px;
+      margin-top: 10px;
     }
 
     .register-form button {
@@ -88,16 +103,16 @@
     }
 
     .register-form button:disabled {
-      opacity: 0.6;
+      opacity: .6;
       cursor: wait;
     }
 
     .message {
       display: none;
       margin-top: 20px;
-      padding: 14px;
+      padding: 15px;
       border-radius: 7px;
-      line-height: 1.5;
+      line-height: 1.6;
       overflow-wrap: anywhere;
     }
 
@@ -113,24 +128,28 @@
       color: #ffd1d1;
     }
 
+    .message a {
+      color: #f2d18b;
+    }
+
     .register-footer {
       margin-top: 25px;
       text-align: center;
     }
 
-    .register-footer a {
+    .register-footer a,
+    .back-home {
       color: #e8bd65;
     }
 
     .back-home {
       display: block;
-      margin-top: 25px;
-      color: #e8bd65;
+      margin-top: 20px;
       text-align: center;
       text-decoration: none;
     }
 
-    @media (max-width: 600px) {
+    @media(max-width: 600px) {
       .register-wrapper {
         margin: 15px;
         padding: 22px;
@@ -140,10 +159,8 @@
         grid-template-columns: 1fr;
       }
 
-      .form-group.full {
-        grid-column: auto;
-      }
-
+      .form-group.full,
+      .section-title,
       .register-form button {
         grid-column: auto;
       }
@@ -153,254 +170,277 @@
 
 <body>
 
-  <main class="register-wrapper">
+<main class="register-wrapper">
 
-    <h1>Open Your VANTIQ Account</h1>
+  <h1>Register Your VANTIQ Account</h1>
 
-    <p>
-      Complete the form below to submit your customer registration
-      application.
-    </p>
+  <p>
+    Register your account and provide your identity documents
+    to begin your VANTIQ banking application.
+  </p>
 
-    <form id="registrationForm" class="register-form">
+  <form id="registrationForm" class="register-form">
 
-      <div class="form-group full">
-        <label for="fullName">Full legal name</label>
-        <input
-          type="text"
-          id="fullName"
-          autocomplete="name"
-          required
-        >
-      </div>
+    <div class="section-title">Personal information</div>
 
-      <div class="form-group full">
-        <label for="address">Residential address</label>
-        <input
-          type="text"
-          id="address"
-          autocomplete="street-address"
-          required
-        >
-      </div>
-
-      <div class="form-group">
-        <label for="dob">Date of birth</label>
-        <input
-          type="date"
-          id="dob"
-          autocomplete="bday"
-          required
-        >
-      </div>
-
-      <div class="form-group">
-        <label for="country">Country of origin</label>
-        <input
-          type="text"
-          id="country"
-          autocomplete="country-name"
-          required
-        >
-      </div>
-
-      <div class="form-group">
-        <label for="email">Email address</label>
-        <input
-          type="email"
-          id="email"
-          autocomplete="email"
-          required
-        >
-      </div>
-
-      <div class="form-group">
-        <label for="phone">Phone number</label>
-        <input
-          type="tel"
-          id="phone"
-          autocomplete="tel"
-          required
-        >
-      </div>
-
-      <div class="form-group">
-        <label for="password">Create password</label>
-        <input
-          type="password"
-          id="password"
-          autocomplete="new-password"
-          minlength="8"
-          required
-        >
-      </div>
-
-      <div class="form-group">
-        <label for="confirmPassword">Confirm password</label>
-        <input
-          type="password"
-          id="confirmPassword"
-          autocomplete="new-password"
-          minlength="8"
-          required
-        >
-      </div>
-
-      <button type="submit" id="submitButton">
-        Submit Registration
-      </button>
-
-    </form>
-
-    <div id="message" class="message" role="status"></div>
-
-    <div class="register-footer">
-      Already registered?
-      <a href="index.html#sign-in">Return to sign in</a>
+    <div class="form-group full">
+      <label for="fullName">Full legal name</label>
+      <input type="text" id="fullName"
+        autocomplete="name" required>
     </div>
 
-    <a class="back-home" href="index.html">
-      ← Back to VANTIQ homepage
-    </a>
+    <div class="form-group full">
+      <label for="address">Residential address</label>
+      <input type="text" id="address"
+        autocomplete="street-address" required>
+    </div>
 
-  </main>
+    <div class="form-group">
+      <label for="dob">Date of birth</label>
+      <input type="date" id="dob"
+        autocomplete="bday" required>
+    </div>
 
-  <script type="module">
-    import { createClient } from
-      "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+    <div class="form-group">
+      <label for="country">Country of origin</label>
+      <input type="text" id="country"
+        autocomplete="country-name" required>
+    </div>
 
-    const SUPABASE_URL =
-      "https://xxwwhzsrmzdtigzsdfma.supabase.co";
+    <div class="form-group">
+      <label for="email">Email address</label>
+      <input type="email" id="email"
+        autocomplete="email" required>
+    </div>
 
-    const SUPABASE_ANON_KEY =
-      "sb_publishable_zj-NseBYEWurmx-MEA4lzQ_GRyhDnF8";
+    <div class="form-group">
+      <label for="phone">Phone number</label>
+      <input type="tel" id="phone"
+        autocomplete="tel" required>
+    </div>
 
-    const client = createClient(
-      SUPABASE_URL,
-      SUPABASE_ANON_KEY
-    );
+    <div class="section-title">Identity documents</div>
 
-    const form = document.getElementById("registrationForm");
-    const button = document.getElementById("submitButton");
-    const message = document.getElementById("message");
+    <div class="form-group full">
+      <label for="passport">Upload passport</label>
+      <input type="file" id="passport"
+        accept="image/jpeg,image/png,application/pdf" required>
+      <span class="document-note">
+        Accepted formats: JPG, PNG or PDF. Maximum size: 5 MB.
+      </span>
+    </div>
 
-    function showMessage(text, type) {
-      message.textContent = text;
-      message.className = "message " + type;
-    }
+    <div class="form-group full">
+      <label for="selfie">Upload selfie photograph</label>
+      <input type="file" id="selfie"
+        accept="image/jpeg,image/png" required>
+      <span class="document-note">
+        Accepted formats: JPG or PNG. Maximum size: 5 MB.
+      </span>
+    </div>
 
-    form.addEventListener("submit", async function(event) {
-      event.preventDefault();
+    <div class="section-title">Account security</div>
 
-      button.disabled = true;
-      button.textContent = "Submitting...";
+    <div class="form-group">
+      <label for="password">Create password</label>
+      <input type="password" id="password"
+        autocomplete="new-password"
+        minlength="8" required>
+    </div>
 
-      message.className = "message";
-      message.textContent = "";
+    <div class="form-group">
+      <label for="confirmPassword">Confirm password</label>
+      <input type="password" id="confirmPassword"
+        autocomplete="new-password"
+        minlength="8" required>
+    </div>
 
-      const fullName =
-        document.getElementById("fullName").value.trim();
+    <button type="submit" id="submitButton">
+      Register Your Account
+    </button>
 
-      const address =
-        document.getElementById("address").value.trim();
+  </form>
 
-      const dob =
-        document.getElementById("dob").value;
+  <div id="message" class="message" role="status"></div>
 
-      const country =
-        document.getElementById("country").value.trim();
+  <div class="register-footer">
+    Already registered?
+    <a href="index.html#sign-in">Sign in</a>
+  </div>
 
-      const email =
-        document.getElementById("email").value.trim().toLowerCase();
+  <a href="index.html" class="back-home">
+    ← Back to VANTIQ homepage
+  </a>
 
-      const phone =
-        document.getElementById("phone").value.trim();
+</main>
 
-      const password =
-        document.getElementById("password").value;
+<script type="module">
 
-      const confirmPassword =
-        document.getElementById("confirmPassword").value;
+  import { createClient } from
+    "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+  const SUPABASE_URL =
+    "https://xxwwhzsrmzdtigzsdfma.supabase.co";
+
+  const SUPABASE_KEY =
+    "sb_publishable_zj-NseBYEWurmx-MEA4lzQ_GRyhDnF8";
+
+  const client = createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+  );
+
+  const form = document.getElementById("registrationForm");
+  const button = document.getElementById("submitButton");
+  const message = document.getElementById("message");
+
+  function showMessage(text, type) {
+    message.textContent = text;
+    message.className = "message " + type;
+  }
+
+  function validFile(file, allowedTypes) {
+    return file &&
+      allowedTypes.includes(file.type) &&
+      file.size <= 5 * 1024 * 1024;
+  }
+
+  form.addEventListener("submit", async (event) => {
+
+    event.preventDefault();
+
+    button.disabled = true;
+    button.textContent = "Submitting registration...";
+
+    message.className = "message";
+
+    const fullName =
+      document.getElementById("fullName").value.trim();
+
+    const address =
+      document.getElementById("address").value.trim();
+
+    const dob =
+      document.getElementById("dob").value;
+
+    const country =
+      document.getElementById("country").value.trim();
+
+    const email =
+      document.getElementById("email").value.trim().toLowerCase();
+
+    const phone =
+      document.getElementById("phone").value.trim();
+
+    const password =
+      document.getElementById("password").value;
+
+    const confirmPassword =
+      document.getElementById("confirmPassword").value;
+
+    const passport =
+      document.getElementById("passport").files[0];
+
+    const selfie =
+      document.getElementById("selfie").files[0];
+
+    try {
 
       if (password.length < 8) {
-        showMessage(
-          "Your password must contain at least 8 characters.",
-          "error"
+        throw new Error(
+          "Your password must contain at least 8 characters."
         );
-        button.disabled = false;
-        button.textContent = "Submit Registration";
-        return;
       }
 
       if (password !== confirmPassword) {
-        showMessage(
-          "Your passwords do not match.",
-          "error"
-        );
-        button.disabled = false;
-        button.textContent = "Submit Registration";
-        return;
+        throw new Error("Your passwords do not match.");
       }
 
       if (dob >= new Date().toISOString().slice(0, 10)) {
-        showMessage(
-          "Please enter a valid date of birth.",
-          "error"
-        );
-        button.disabled = false;
-        button.textContent = "Submit Registration";
-        return;
+        throw new Error("Please enter a valid date of birth.");
       }
 
-      try {
-        const { data, error } = await client.auth.signUp({
-          email: email,
-          password: password,
+      if (!validFile(passport, [
+        "image/jpeg",
+        "image/png",
+        "application/pdf"
+      ])) {
+        throw new Error(
+          "Please select a valid passport file (JPG, PNG or PDF), maximum 5 MB."
+        );
+      }
 
-          options: {
-            emailRedirectTo:
-              "https://cxk4rm9yk5-netizen.github.io/vantiq-bank/index.html",
+      if (!validFile(selfie, [
+        "image/jpeg",
+        "image/png"
+      ])) {
+        throw new Error(
+          "Please select a valid selfie photograph (JPG or PNG), maximum 5 MB."
+        );
+      }
 
-            data: {
-              full_name: fullName,
-              residential_address: address,
-              date_of_birth: dob,
-              country_of_origin: country,
-              phone_number: phone
-            }
+      const { data, error } = await client.auth.signUp({
+
+        email,
+        password,
+
+        options: {
+          emailRedirectTo:
+            "https://cxk4rm9yk5-netizen.github.io/vantiq-bank/index.html",
+
+          data: {
+            full_name: fullName,
+            residential_address: address,
+            date_of_birth: dob,
+            country_of_origin: country,
+            phone_number: phone
           }
-        });
-
-        if (error) {
-          throw error;
         }
 
-        if (data.user && data.user.identities &&
-            data.user.identities.length === 0) {
-          throw new Error(
-            "An account with this email may already exist. Please sign in or use another email."
-          );
-        }
+      });
 
-        showMessage(
-          "Your registration has been submitted. Please check your email and click the verification link to verify your email address. Your application will then be available for review.",
-          "success"
+      if (error) throw error;
+
+      if (data.user &&
+          data.user.identities &&
+          data.user.identities.length === 0) {
+        throw new Error(
+          "This email may already be registered. Please sign in or use another email."
         );
-
-        form.reset();
-
-      } catch (error) {
-        showMessage(
-          error.message || "Registration failed. Please try again.",
-          "error"
-        );
-
-      } finally {
-        button.disabled = false;
-        button.textContent = "Submit Registration";
       }
-    });
-  </script>
+
+      sessionStorage.setItem(
+        "vantiq_pending_documents",
+        JSON.stringify({
+          passport_name: passport.name,
+          selfie_name: selfie.name
+        })
+      );
+
+      showMessage(
+        "Your account registration has been submitted. Please verify your email using the link sent to your inbox. After verification, sign in and upload your passport and selfie on the secure document page.",
+        "success"
+      );
+
+      form.reset();
+
+    } catch (error) {
+
+      showMessage(
+        error.message || "Registration failed. Please try again.",
+        "error"
+      );
+
+    } finally {
+
+      button.disabled = false;
+      button.textContent = "Register Your Account";
+
+    }
+
+  });
+
+</script>
 
 </body>
 </html>
