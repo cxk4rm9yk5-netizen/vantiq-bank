@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -415,7 +415,18 @@
               <div class="card-label">VANTIQ Account Balance</div>
               <div class="card-chip" aria-hidden="true"></div>
             </div>
+
             <div id="balance-amount" class="balance-amount">Loading balance...</div>
+
+            <!-- ACCOUNT NUMBER DISPLAY -->
+            <div style="margin-top: 12px; color: #d5e4fa; font-size: 13px;">
+              Account Number
+            </div>
+            <div id="account-number"
+                 style="color: white; font-size: 20px; font-weight: 700; letter-spacing: 2px; margin-top: 5px;">
+              Loading account number...
+            </div>
+
             <div class="card-bottom">
               <div>
                 <div class="card-number">•••• &nbsp; •••• &nbsp; •••• &nbsp; VANTIQ</div>
@@ -433,7 +444,6 @@
           <button type="button" data-go="international-transfer"><span class="quick-icon">⇄</span>International</button>
         </div>
 
-        <!-- TRANSACTION HISTORY ON MAIN DASHBOARD -->
         <section class="section">
           <h2>Transaction History</h2>
           <p class="section-intro">Your latest account transactions and bank transfer activity.</p>
@@ -506,7 +516,6 @@
         </form>
       </section>
 
-      <!-- BANK WITHDRAWAL FORM -->
       <section id="withdrawal-section" class="section dashboard-section hidden">
         <h2>Bank Withdrawal</h2>
         <p class="section-intro">
@@ -516,7 +525,6 @@
         </p>
 
         <form id="withdrawal-form">
-
           <div class="field">
             <label for="withdrawal-type">Withdrawal destination</label>
             <select id="withdrawal-type" required>
@@ -528,86 +536,60 @@
 
           <div id="withdrawal-local-fields" class="hidden">
             <h3>Local Bank Details</h3>
-
             <div class="form-grid">
               <div class="field">
                 <label for="withdrawal-local-country">Country</label>
-                <input id="withdrawal-local-country" type="text"
-                       maxlength="100" placeholder="Enter country">
+                <input id="withdrawal-local-country" type="text" maxlength="100" placeholder="Enter country">
               </div>
-
               <div class="field">
                 <label for="withdrawal-local-bank">Bank name</label>
-                <input id="withdrawal-local-bank" type="text"
-                       maxlength="150" placeholder="Enter any bank name">
+                <input id="withdrawal-local-bank" type="text" maxlength="150" placeholder="Enter any bank name">
               </div>
-
               <div class="field">
                 <label for="withdrawal-local-holder">Account holder's full name</label>
-                <input id="withdrawal-local-holder" type="text"
-                       maxlength="150" placeholder="Full name">
+                <input id="withdrawal-local-holder" type="text" maxlength="150" placeholder="Full name">
               </div>
-
               <div class="field">
                 <label for="withdrawal-local-account">Account number</label>
-                <input id="withdrawal-local-account" type="text"
-                       maxlength="60" placeholder="Account number">
+                <input id="withdrawal-local-account" type="text" maxlength="60" placeholder="Account number">
               </div>
-
               <div class="field wide">
                 <label for="withdrawal-local-code">Local bank code</label>
-                <input id="withdrawal-local-code" type="text"
-                       maxlength="40"
-                       placeholder="BSB, routing number, sort code, etc.">
+                <input id="withdrawal-local-code" type="text" maxlength="40" placeholder="BSB, routing number, sort code, etc.">
               </div>
             </div>
           </div>
 
           <div id="withdrawal-international-fields" class="hidden">
             <h3>International Bank Details</h3>
-
             <div class="form-grid">
               <div class="field">
                 <label for="withdrawal-int-country">Destination country</label>
-                <input id="withdrawal-int-country" type="text"
-                       maxlength="100" placeholder="Enter destination country">
+                <input id="withdrawal-int-country" type="text" maxlength="100" placeholder="Enter destination country">
               </div>
-
               <div class="field">
                 <label for="withdrawal-int-bank">Bank name</label>
-                <input id="withdrawal-int-bank" type="text"
-                       maxlength="150" placeholder="Enter any bank name">
+                <input id="withdrawal-int-bank" type="text" maxlength="150" placeholder="Enter any bank name">
               </div>
-
               <div class="field">
                 <label for="withdrawal-int-holder">Account holder's full name</label>
-                <input id="withdrawal-int-holder" type="text"
-                       maxlength="150" placeholder="Full name">
+                <input id="withdrawal-int-holder" type="text" maxlength="150" placeholder="Full name">
               </div>
-
               <div class="field">
                 <label for="withdrawal-int-account">Account number</label>
-                <input id="withdrawal-int-account" type="text"
-                       maxlength="60" placeholder="Account number (if applicable)">
+                <input id="withdrawal-int-account" type="text" maxlength="60" placeholder="Account number (if applicable)">
               </div>
-
               <div class="field">
                 <label for="withdrawal-int-iban">IBAN</label>
-                <input id="withdrawal-int-iban" type="text"
-                       maxlength="60" placeholder="IBAN (if applicable)">
+                <input id="withdrawal-int-iban" type="text" maxlength="60" placeholder="IBAN (if applicable)">
               </div>
-
               <div class="field">
                 <label for="withdrawal-int-swift">SWIFT / BIC code</label>
-                <input id="withdrawal-int-swift" type="text"
-                       maxlength="20" placeholder="SWIFT / BIC code">
+                <input id="withdrawal-int-swift" type="text" maxlength="20" placeholder="SWIFT / BIC code">
               </div>
-
               <div class="field wide">
                 <label for="withdrawal-int-address">Bank address (optional)</label>
-                <textarea id="withdrawal-int-address" rows="2"
-                          maxlength="300"
-                          placeholder="Enter bank address if required"></textarea>
+                <textarea id="withdrawal-int-address" rows="2" maxlength="300" placeholder="Enter bank address if required"></textarea>
               </div>
             </div>
           </div>
@@ -615,10 +597,8 @@
           <div class="form-grid">
             <div class="field">
               <label for="withdrawal-amount">Withdrawal amount</label>
-              <input id="withdrawal-amount" type="number"
-                     min="0.00000001" step="any" required>
+              <input id="withdrawal-amount" type="number" min="0.00000001" step="any" required>
             </div>
-
             <div class="field">
               <label for="withdrawal-currency">Currency</label>
               <select id="withdrawal-currency" required>
@@ -628,10 +608,7 @@
             </div>
           </div>
 
-          <button class="primary-btn" type="submit">
-            Submit Withdrawal Request
-          </button>
-
+          <button class="primary-btn" type="submit">Submit Withdrawal Request</button>
           <p id="withdrawal-message" class="message" role="status"></p>
         </form>
       </section>
@@ -646,27 +623,22 @@
               <label for="local-recipient-name">Recipient full name</label>
               <input id="local-recipient-name" type="text" maxlength="150" required>
             </div>
-
             <div class="field">
               <label for="local-bank-name">Australian bank name</label>
               <input id="local-bank-name" type="text" maxlength="150" required>
             </div>
-
             <div class="field">
               <label for="local-account-number">Account number</label>
               <input id="local-account-number" type="text" maxlength="50" required>
             </div>
-
             <div class="field">
               <label for="local-bsb">BSB number</label>
               <input id="local-bsb" type="text" maxlength="20" required>
             </div>
-
             <div class="field">
               <label for="local-amount">Amount</label>
               <input id="local-amount" type="number" min="0.00000001" step="any" required>
             </div>
-
             <div class="field">
               <label for="local-currency">Currency</label>
               <select id="local-currency" required>
@@ -674,7 +646,6 @@
                 <option value="USDT">USDT</option>
               </select>
             </div>
-
             <div class="field wide">
               <label for="local-description">Payment description</label>
               <textarea id="local-description" rows="2" maxlength="500"></textarea>
@@ -696,42 +667,34 @@
               <label for="international-recipient-name">Recipient full name</label>
               <input id="international-recipient-name" type="text" maxlength="150" required>
             </div>
-
             <div class="field">
               <label for="international-recipient-country">Recipient country</label>
               <input id="international-recipient-country" type="text" maxlength="100" required>
             </div>
-
             <div class="field">
               <label for="international-bank-name">Bank name</label>
               <input id="international-bank-name" type="text" maxlength="150" required>
             </div>
-
             <div class="field">
               <label for="international-bank-country">Bank country</label>
               <input id="international-bank-country" type="text" maxlength="100" required>
             </div>
-
             <div class="field">
               <label for="international-account-number">Account number</label>
               <input id="international-account-number" type="text" maxlength="60">
             </div>
-
             <div class="field">
               <label for="international-iban">IBAN (if applicable)</label>
               <input id="international-iban" type="text" maxlength="60">
             </div>
-
             <div class="field">
               <label for="international-swift">SWIFT / BIC code</label>
               <input id="international-swift" type="text" maxlength="20" required>
             </div>
-
             <div class="field">
               <label for="international-amount">Amount</label>
               <input id="international-amount" type="number" min="0.00000001" step="any" required>
             </div>
-
             <div class="field">
               <label for="international-currency">Currency</label>
               <select id="international-currency" required>
@@ -740,7 +703,6 @@
                 <option value="AUD">AUD</option>
               </select>
             </div>
-
             <div class="field wide">
               <label for="international-description">Payment description</label>
               <textarea id="international-description" rows="2" maxlength="500"></textarea>
@@ -755,7 +717,6 @@
       <section id="history-section" class="section dashboard-section hidden">
         <h2>Full Transaction History</h2>
         <p class="section-intro">Your complete recorded account transactions.</p>
-
         <div class="table-wrap">
           <table>
             <thead>
@@ -767,9 +728,7 @@
               </tr>
             </thead>
             <tbody id="full-transaction-list">
-              <tr>
-                <td colspan="4">Loading transactions...</td>
-              </tr>
+              <tr><td colspan="4">Loading transactions...</td></tr>
             </tbody>
           </table>
         </div>
@@ -778,7 +737,6 @@
       <section id="requests-section" class="section dashboard-section hidden">
         <h2>My Requests</h2>
         <p class="section-intro">Check the status of your submitted requests.</p>
-
         <div class="table-wrap">
           <table>
             <thead>
@@ -794,13 +752,11 @@
       <section id="support-section" class="section dashboard-section hidden">
         <h2>Customer Support</h2>
         <p class="section-intro">Send a message to the VANTIQ support team.</p>
-
         <form id="support-form">
           <div class="field">
             <label for="support-message">Your message</label>
             <textarea id="support-message" rows="5" maxlength="2000" required></textarea>
           </div>
-
           <button class="primary-btn" type="submit">Send Message</button>
           <p id="support-feedback" class="message" role="status"></p>
         </form>
@@ -810,10 +766,9 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="customer.js?v=20261214-5"></script>
+  <script src="customer.js?v=20261215-1"></script>
 
   <script>
-    // Show the correct bank fields when the withdrawal type changes.
     document.addEventListener("DOMContentLoaded", function () {
       const typeSelect = document.getElementById("withdrawal-type");
       const localFields = document.getElementById("withdrawal-local-fields");
@@ -850,3 +805,4 @@
   </script>
 </body>
 </html>
+```
