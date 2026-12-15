@@ -31,7 +31,7 @@ const dashboardMessage = document.getElementById("dashboard-message");
 const allowedStatuses = {
   deposit_requests: ["rejected"],
   withdrawal_requests: [],
-  transfer_requests: ["approved", "rejected"],
+  transfer_requests: [],
   support_messages: ["in_progress", "closed"]
 };
 
@@ -39,6 +39,7 @@ let loadingDashboard = false;
 let customerProfiles = [];
 let customerAccounts = [];
 let accountTransactions = [];
+let registrationApplications = [];
 
 // ============================================
 // HELPER FUNCTIONS
@@ -181,7 +182,6 @@ loginForm.addEventListener("submit", async event => {
   event.preventDefault();
 
   loginButton.disabled = true;
-
   showLoginMessage("Verifying owner account...");
 
   const email = document.getElementById("email").value.trim();
@@ -288,6 +288,7 @@ function renderCustomers(rows) {
         <tr>
           <th>Name</th>
           <th>Email</th>
+          <th>Account number</th>
           <th>Account status</th>
           <th>Balance</th>
           <th>Balance controls</th>
@@ -311,6 +312,10 @@ function renderCustomers(rows) {
               <td>${escapeHTML(row.full_name || "Not provided")}</td>
 
               <td>${escapeHTML(row.email || "Not provided")}</td>
+
+              <td>
+                ${escapeHTML(account?.account_number || "Not assigned")}
+              </td>
 
               <td>${escapeHTML(row.account_status || "—")}</td>
 
@@ -407,6 +412,86 @@ function renderAccountTransactions() {
             <td>${escapeHTML(formatDate(row.created_at))}</td>
           </tr>
         `).join("")}
+      </tbody>
+    </table>
+  `;
+}
+
+// ============================================
+// REGISTRATION APPLICATIONS
+// ============================================
+
+function renderRegistrationApplications(rows) {
+  const container = document.getElementById("registrations-table");
+
+  if (!container) return;
+
+  if (!rows.length) {
+    container.innerHTML =
+      "<p>No registration applications found.</p>";
+    return;
+  }
+
+  container.innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th>Applicant</th>
+          <th>Email</th>
+          <th>Phone</th>
+          <th>Date of birth</th>
+          <th>Residential address</th>
+          <th>Country of origin</th>
+          <th>Status</th>
+          <th>Submitted</th>
+          <th>Account number</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        ${rows.map(row => {
+          const account = customerAccounts.find(
+            item => item.user_id === row.user_id
+          );
+
+          const accountNumber = account?.account_number || "";
+
+          let actions = "No actions";
+
+          if (row.status === "pending") {
+            actions = `
+              <button class="action"
+                data-registration-action="approved"
+                data-id="${escapeHTML(row.id)}">
+                Approve
+              </button>
+
+              <button class="action reject"
+                data-registration-action="rejected"
+                data-id="${escapeHTML(row.id)}">
+                Reject
+              </button>
+            `;
+          }
+
+          return `
+            <tr>
+              <td>${escapeHTML(row.full_name)}</td>
+              <td>${escapeHTML(row.email)}</td>
+              <td>${escapeHTML(row.phone_number)}</td>
+              <td>${escapeHTML(row.date_of_birth)}</td>
+              <td>${escapeHTML(row.residential_address)}</td>
+              <td>${escapeHTML(row.country_of_origin)}</td>
+              <td>${escapeHTML(statusLabel(row.status))}</td>
+              <td>${escapeHTML(formatDate(row.created_at))}</td>
+              <td>
+                ${escapeHTML(accountNumber || "Not assigned")}
+              </td>
+              <td>${actions}</td>
+            </tr>
+          `;
+        }).join("")}
       </tbody>
     </table>
   `;
@@ -552,6 +637,23 @@ function renderRequests(tableName, containerId, rows, columns) {
                 Reject
               </button>
             `;
+          } else if (
+            tableName === "transfer_requests" &&
+            row.status === "pending"
+          ) {
+            actions = `
+              <button class="action"
+                data-transfer-action="complete"
+                data-id="${escapeHTML(row.id)}">
+                Complete
+              </button>
+
+              <button class="action reject"
+                data-transfer-action="reject"
+                data-id="${escapeHTML(row.id)}">
+                Reject &amp; refund
+              </button>
+            `;
           } else {
             actions = (allowedStatuses[tableName] || [])
               .filter(status => status !== row.status)
@@ -614,7 +716,8 @@ async function loadDashboard() {
     "deposit_requests",
     "withdrawal_requests",
     "transfer_requests",
-    "support_messages"
+    "support_messages",
+    "registration_applications"
   ];
 
   try {
@@ -640,15 +743,20 @@ async function loadDashboard() {
       deposits,
       withdrawals,
       transfers,
-      support
+      support,
+      registrations
     ] = results;
 
     customerProfiles = customers;
     customerAccounts = accounts;
     accountTransactions = transactions;
+    registrationApplications = registrations;
 
     document.getElementById("customer-count").textContent =
       customers.length;
+
+    document.getElementById("registration-count").textContent =
+      registrations.filter(row => row.status === "pending").length;
 
     document.getElementById("deposit-count").textContent =
       deposits.length;
@@ -663,6 +771,8 @@ async function loadDashboard() {
       support.filter(row => row.status === "open").length;
 
     renderCustomers(customers);
+
+    renderRegistrationApplications(registrations);
 
     renderRequests(
       "deposit_requests",
@@ -733,6 +843,86 @@ async function loadDashboard() {
 document.addEventListener("click", async event => {
 
   // ==========================================
+  // APPROVE OR REJECT REGISTRATION
+  // ==========================================
+
+  const registrationButton = event.target.closest(
+    "button[data-registration-action]"
+  );
+
+  if (registrationButton) {
+    const applicationId = registrationButton.dataset.id;
+    const decision = registrationButton.dataset.registrationAction;
+
+    const application = registrationApplications.find(
+      row => row.id === applicationId
+    );
+
+    if (!application) {
+      showDashboardMessage("Registration application not found.");
+      return;
+    }
+
+    const confirmed = confirm(
+      decision === "approved"
+        ? `Approve the application for ${application.full_name}? A unique 11-digit account number will be generated and saved.`
+        : `Reject the registration application for ${application.full_name}?`
+    );
+
+    if (!confirmed) return;
+
+    registrationButton.disabled = true;
+
+    showDashboardMessage(
+      decision === "approved"
+        ? "Approving application and generating account number..."
+        : "Rejecting registration application..."
+    );
+
+    try {
+      const { data, error } = await client.rpc(
+        "admin_review_registration",
+        {
+          p_application_id: applicationId,
+          p_decision: decision
+        }
+      );
+
+      if (error) throw error;
+
+      if (decision === "approved") {
+        if (!/^\d{11}$/.test(String(data))) {
+          throw new Error(
+            "Application was processed, but the returned account number was not valid. Refresh the dashboard and check the customer account."
+          );
+        }
+
+        showDashboardMessage(
+          `Application approved. Account number: ${data}`
+        );
+
+      } else {
+        showDashboardMessage(
+          "Registration application rejected."
+        );
+      }
+
+      await loadDashboard();
+
+    } catch (error) {
+      console.error("Registration review error:", error);
+
+      showDashboardMessage(
+        "Registration error: " + error.message
+      );
+
+      registrationButton.disabled = false;
+    }
+
+    return;
+  }
+
+  // ==========================================
   // COMPLETE OR REJECT WITHDRAWAL
   // ==========================================
 
@@ -744,11 +934,9 @@ document.addEventListener("click", async event => {
     const requestId = withdrawalButton.dataset.id;
     const action = withdrawalButton.dataset.withdrawalAction;
 
-    const withdrawal = null;
-
     if (action === "complete") {
       const confirmed = confirm(
-        "Have you actually sent the payment to the customer's bank account? Only confirm if payment has been sent. This action will mark the withdrawal Completed."
+        "Have you actually sent the payment to the customer's bank account? Only confirm if payment has been sent."
       );
 
       if (!confirmed) return;
@@ -787,8 +975,8 @@ document.addEventListener("click", async event => {
 
       showDashboardMessage(
         action === "complete"
-          ? "Withdrawal marked Completed. No additional balance deduction was made."
-          : "Withdrawal rejected. The reserved amount has been refunded to the customer."
+          ? "Withdrawal marked Completed."
+          : "Withdrawal rejected. The reserved amount has been refunded."
       );
 
       await loadDashboard();
@@ -801,6 +989,67 @@ document.addEventListener("click", async event => {
       );
 
       withdrawalButton.disabled = false;
+    }
+
+    return;
+  }
+
+  // ==========================================
+  // COMPLETE OR REJECT TRANSFER
+  // ==========================================
+
+  const transferButton = event.target.closest(
+    "button[data-transfer-action]"
+  );
+
+  if (transferButton) {
+    const requestId = transferButton.dataset.id;
+    const action = transferButton.dataset.transferAction;
+
+    const confirmed = confirm(
+      action === "complete"
+        ? "Only continue if the payment has actually been sent. Mark this transfer as completed?"
+        : "Reject this transfer? The reserved amount will be refunded to the customer's account."
+    );
+
+    if (!confirmed) return;
+
+    transferButton.disabled = true;
+
+    showDashboardMessage(
+      action === "complete"
+        ? "Completing transfer..."
+        : "Rejecting transfer and processing refund..."
+    );
+
+    try {
+      const functionName =
+        action === "complete"
+          ? "admin_complete_transfer"
+          : "admin_reject_transfer";
+
+      const { error } = await client.rpc(functionName, {
+        p_request_id: requestId
+      });
+
+      if (error) throw error;
+
+      showDashboardMessage(
+        action === "complete"
+          ? "Transfer marked completed."
+          : "Transfer rejected and reserved amount refunded."
+      );
+
+      await loadDashboard();
+
+    } catch (error) {
+      console.error("Transfer processing error:", error);
+
+      showDashboardMessage(
+        "Transfer error: " + error.message
+      );
+
+      transferButton.disabled = false;
     }
 
     return;
@@ -838,7 +1087,7 @@ document.addEventListener("click", async event => {
     }
 
     const confirmed = confirm(
-      "Convert 100,000 USDT into 150,000 AUD at the agreed fixed rate of 1 USDT = 1.50 AUD? This action cannot be automatically reversed."
+      "Convert 100,000 USDT into 150,000 AUD at the agreed fixed rate of 1 USDT = 1.50 AUD?"
     );
 
     if (!confirmed) return;
@@ -920,7 +1169,7 @@ document.addEventListener("click", async event => {
       completeDepositButton.dataset.completeDeposit;
 
     const confirmed = confirm(
-      "Only continue after verifying that this USDT deposit was actually received. Complete the request and credit the customer's balance?"
+      "Only continue after verifying that this deposit was actually received. Complete the request and credit the customer's balance?"
     );
 
     if (!confirmed) return;
