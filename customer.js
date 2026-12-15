@@ -29,7 +29,11 @@ function escapeHtml(value) {
   })[character]);
 }
 
-function formatAmount(amount, currency = "USDT") {
+function accountCurrency() {
+  return customerAccount?.currency || "AUD";
+}
+
+function formatAmount(amount, currency = accountCurrency()) {
   return `${Number(amount || 0).toLocaleString(undefined, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 8
@@ -40,6 +44,28 @@ function formatDate(value) {
   if (!value) return "—";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
+}
+
+function syncCurrencySelectors() {
+  const currency = accountCurrency();
+
+  [
+    "deposit-currency",
+    "withdrawal-currency",
+    "local-currency",
+    "international-currency"
+  ].forEach((id) => {
+    const element = $(id);
+    if (!element) return;
+
+    const optionExists = Array.from(element.options).some(
+      option => option.value === currency
+    );
+
+    if (optionExists) {
+      element.value = currency;
+    }
+  });
 }
 
 function updateDashboardClock() {
@@ -98,9 +124,7 @@ function navigateTo(sectionName) {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-// --------------------------------------------------
 // CUSTOMER PROFILE
-// --------------------------------------------------
 
 async function loadProfile() {
   const { data, error } = await db
@@ -130,14 +154,12 @@ async function loadProfile() {
   updateDashboardClock();
 }
 
-// --------------------------------------------------
 // CUSTOMER ACCOUNT
-// --------------------------------------------------
 
 async function loadAccount() {
   const { data, error } = await db
     .from("customer_accounts")
-    .select("balance, currency, updated_at")
+    .select("balance, currency, account_number, updated_at")
     .eq("user_id", currentUser.id)
     .maybeSingle();
 
@@ -154,7 +176,7 @@ async function loadAccount() {
     return;
   }
 
-  const currency = data.currency || "USDT";
+  const currency = accountCurrency();
 
   if ($("balance-amount")) {
     $("balance-amount").textContent = formatAmount(data.balance, currency);
@@ -165,12 +187,18 @@ async function loadAccount() {
       `Last updated: ${data.updated_at ? formatDate(data.updated_at) : "Not available"}`;
   }
 
-  if ($("profile-currency")) $("profile-currency").textContent = currency;
+  if ($("profile-currency")) {
+    $("profile-currency").textContent = currency;
+  }
+
+  if ($("account-number")) {
+    $("account-number").textContent = data.account_number || "Not available";
+  }
+
+  syncCurrencySelectors();
 }
 
-// --------------------------------------------------
 // TRANSACTION HISTORY
-// --------------------------------------------------
 
 async function loadTransactions() {
   const body = $("transaction-list");
@@ -253,9 +281,7 @@ async function loadTransactions() {
   }
 }
 
-// --------------------------------------------------
 // CUSTOMER REQUESTS
-// --------------------------------------------------
 
 async function loadRequests() {
   const body = $("request-list");
@@ -316,9 +342,7 @@ async function loadRequests() {
   }).join("");
 }
 
-// --------------------------------------------------
 // REFRESH DASHBOARD
-// --------------------------------------------------
 
 async function refreshDashboard() {
   if (!currentUser) return;
@@ -331,8 +355,9 @@ async function refreshDashboard() {
   }
 
   try {
+    await loadAccount();
+
     await Promise.all([
-      loadAccount(),
       loadTransactions(),
       loadRequests()
     ]);
@@ -349,15 +374,13 @@ async function refreshDashboard() {
   }
 }
 
-// --------------------------------------------------
 // DEPOSIT REQUEST
-// --------------------------------------------------
 
 async function submitDeposit(event) {
   event.preventDefault();
 
   const amount = Number($("deposit-amount").value);
-  const currency = $("deposit-currency").value;
+  const currency = accountCurrency();
   const reference = $("deposit-reference").value.trim();
 
   if (!Number.isFinite(amount) || amount <= 0 || !reference) {
@@ -382,6 +405,7 @@ async function submitDeposit(event) {
     if (error) throw error;
 
     $("deposit-form").reset();
+    syncCurrencySelectors();
 
     showMessage(
       "deposit-message",
@@ -398,9 +422,7 @@ async function submitDeposit(event) {
   }
 }
 
-// --------------------------------------------------
 // WITHDRAWAL TYPE SELECTOR
-// --------------------------------------------------
 
 function setupWithdrawalType() {
   const typeSelect = $("withdrawal-type");
@@ -444,15 +466,13 @@ function setupWithdrawalType() {
   updateWithdrawalFields();
 }
 
-// --------------------------------------------------
 // WITHDRAWAL SUBMISSION
-// --------------------------------------------------
 
 async function submitWithdrawal(event) {
   event.preventDefault();
 
   const amount = Number($("withdrawal-amount").value);
-  const currency = $("withdrawal-currency").value;
+  const currency = accountCurrency();
   const withdrawalType = $("withdrawal-type").value;
 
   if (!Number.isFinite(amount) || amount <= 0) {
@@ -540,6 +560,7 @@ async function submitWithdrawal(event) {
 
     $("withdrawal-form").reset();
     $("withdrawal-type").dispatchEvent(new Event("change"));
+    syncCurrencySelectors();
 
     showMessage("withdrawal-message", "Your withdrawal request has been submitted");
 
@@ -556,9 +577,7 @@ async function submitWithdrawal(event) {
   }
 }
 
-// --------------------------------------------------
 // LOCAL AND INTERNATIONAL TRANSFERS
-// --------------------------------------------------
 
 async function submitTransfer(event, transferType) {
   event.preventDefault();
@@ -567,7 +586,7 @@ async function submitTransfer(event, transferType) {
   const prefix = isLocal ? "local" : "international";
 
   const amount = Number($(`${prefix}-amount`).value);
-  const currency = $(`${prefix}-currency`).value;
+  const currency = accountCurrency();
 
   if (!Number.isFinite(amount) || amount <= 0) {
     showMessage(`${prefix}-transfer-message`, "Enter a valid transfer amount.", true);
@@ -678,6 +697,8 @@ async function submitTransfer(event, transferType) {
       isLocal ? "local-transfer-form" : "international-transfer-form"
     ).reset();
 
+    syncCurrencySelectors();
+
     showMessage(
       `${prefix}-transfer-message`,
       "Your transfer request has been submitted."
@@ -706,9 +727,7 @@ async function submitTransfer(event, transferType) {
   }
 }
 
-// --------------------------------------------------
 // CUSTOMER SUPPORT
-// --------------------------------------------------
 
 async function submitSupport(event) {
   event.preventDefault();
@@ -745,18 +764,22 @@ async function submitSupport(event) {
   }
 }
 
-// --------------------------------------------------
 // CUSTOMER PORTAL
-// --------------------------------------------------
 
 async function startPortal(session) {
   currentUser = session.user;
 
   try {
     await loadProfile();
+    await loadAccount();
+
     showDashboard();
     navigateTo("home");
-    await refreshDashboard();
+
+    await Promise.all([
+      loadTransactions(),
+      loadRequests()
+    ]);
 
   } catch (error) {
     console.error("Could not start customer portal:", error);
@@ -765,9 +788,7 @@ async function startPortal(session) {
   }
 }
 
-// --------------------------------------------------
 // LOGIN
-// --------------------------------------------------
 
 async function handleLogin(event) {
   event.preventDefault();
@@ -799,9 +820,7 @@ async function handleLogin(event) {
   }
 }
 
-// --------------------------------------------------
 // LOGOUT
-// --------------------------------------------------
 
 async function logout() {
   const { error } = await db.auth.signOut();
@@ -819,9 +838,7 @@ async function logout() {
   $("login-form")?.reset();
 }
 
-// --------------------------------------------------
 // NAVIGATION
-// --------------------------------------------------
 
 function setupNavigation() {
   $("menu-toggle")?.addEventListener("click", () => {
@@ -873,9 +890,7 @@ function setupNavigation() {
   });
 }
 
-// --------------------------------------------------
 // FORM EVENT LISTENERS
-// --------------------------------------------------
 
 function setupForms() {
   $("login-form")?.addEventListener("submit", handleLogin);
@@ -896,9 +911,7 @@ function setupForms() {
   setupWithdrawalType();
 }
 
-// --------------------------------------------------
 // INITIALIZE PORTAL
-// --------------------------------------------------
 
 async function initializePortal() {
   setupNavigation();
