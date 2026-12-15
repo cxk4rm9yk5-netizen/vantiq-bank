@@ -272,6 +272,7 @@
 
           <button class="nav-button active" data-section="overview">Overview</button>
           <button class="nav-button" data-section="customers">Customers</button>
+          <button class="nav-button" data-section="registrations">Registration applications</button>
           <button class="nav-button" data-section="deposits">Deposit requests</button>
           <button class="nav-button" data-section="withdrawals">Withdrawal requests</button>
           <button class="nav-button" data-section="transfers">Transfer requests</button>
@@ -307,6 +308,11 @@
             </div>
 
             <div class="card">
+              <p>Registration applications</p>
+              <h2 id="registration-count">—</h2>
+            </div>
+
+            <div class="card">
               <p>Deposit requests</p>
               <h2 id="deposit-count">—</h2>
             </div>
@@ -333,6 +339,17 @@
           <div class="section">
             <h2>Customer records</h2>
             <div id="customers-table"></div>
+          </div>
+        </div>
+
+        <div id="registrations" class="page-section hidden">
+          <div class="section">
+            <h2>Registration applications</h2>
+            <p class="muted">
+              Review applications before approving or rejecting them.
+              Approved applications receive a saved 11-digit account number.
+            </p>
+            <div id="registrations-table"></div>
           </div>
         </div>
 
