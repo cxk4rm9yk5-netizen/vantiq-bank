@@ -433,12 +433,33 @@
           <button type="button" data-go="international-transfer"><span class="quick-icon">⇄</span>International</button>
         </div>
 
+        <!-- TRANSACTION HISTORY ON MAIN DASHBOARD -->
         <section class="section">
-          <h2>Account Overview</h2>
-          <p class="section-intro">Your account information and recent activity.</p>
-          <div class="profile-grid">
-            <div class="profile-item"><small>Account holder</small><strong id="home-customer-name">Loading...</strong></div>
-            <div class="profile-item"><small>Account status</small><strong id="home-account-status">Loading...</strong></div>
+          <h2>Transaction History</h2>
+          <p class="section-intro">Your latest account transactions and bank transfer activity.</p>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Type</th>
+                  <th>Description</th>
+                  <th>Amount</th>
+                </tr>
+              </thead>
+              <tbody id="transaction-list">
+                <tr>
+                  <td colspan="4">Loading transactions...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="section-actions">
+            <button type="button" class="secondary-btn" data-go="history">
+              View Full Transaction History
+            </button>
           </div>
         </section>
       </section>
@@ -505,7 +526,6 @@
             </select>
           </div>
 
-          <!-- LOCAL BANK DETAILS -->
           <div id="withdrawal-local-fields" class="hidden">
             <h3>Local Bank Details</h3>
 
@@ -543,7 +563,6 @@
             </div>
           </div>
 
-          <!-- INTERNATIONAL BANK DETAILS -->
           <div id="withdrawal-international-fields" class="hidden">
             <h3>International Bank Details</h3>
 
@@ -593,7 +612,6 @@
             </div>
           </div>
 
-          <!-- WITHDRAWAL AMOUNT -->
           <div class="form-grid">
             <div class="field">
               <label for="withdrawal-amount">Withdrawal amount</label>
@@ -735,16 +753,23 @@
       </section>
 
       <section id="history-section" class="section dashboard-section hidden">
-        <h2>Transaction History</h2>
-        <p class="section-intro">Your recorded account transactions.</p>
+        <h2>Full Transaction History</h2>
+        <p class="section-intro">Your complete recorded account transactions.</p>
 
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>Date</th><th>Type</th><th>Description</th><th>Amount</th></tr>
+              <tr>
+                <th>Date</th>
+                <th>Type</th>
+                <th>Description</th>
+                <th>Amount</th>
+              </tr>
             </thead>
-            <tbody id="transaction-list">
-              <tr><td colspan="4">Loading transactions...</td></tr>
+            <tbody id="full-transaction-list">
+              <tr>
+                <td colspan="4">Loading transactions...</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -785,7 +810,7 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="customer.js"></script>
+  <script src="customer.js?v=20261214-5"></script>
 
   <script>
     // Show the correct bank fields when the withdrawal type changes.
