@@ -574,45 +574,52 @@ async function submitTransfer(event, transferType) {
     return;
   }
 
-  let details;
+  let recipientName = "";
+  let recipientCountry = "";
+  let bankName = "";
+  let bankCountry = "";
+  let accountNumber = "";
+  let iban = "";
+  let swiftBic = "";
+  let paymentDescription = "";
+  let recipientReference = "";
 
   if (isLocal) {
-    const recipient = $(`${prefix}-recipient-name`).value.trim();
-    const bank = $(`${prefix}-bank-name`).value.trim();
-    const accountNumber = $(`${prefix}-account-number`).value.trim();
-    const bsb = $(`${prefix}-bsb`).value.trim();
-    const description = $(`${prefix}-description`).value.trim();
+    recipientName = $("local-recipient-name").value.trim();
+    bankName = $("local-bank-name").value.trim();
+    accountNumber = $("local-account-number").value.trim();
+    const bsb = $("local-bsb").value.trim();
+    paymentDescription = $("local-description").value.trim();
 
-    if (!recipient || !bank || !accountNumber || !bsb) {
-      showMessage("local-transfer-message", "Please complete all required local bank details.", true);
+    if (!recipientName || !bankName || !accountNumber || !bsb) {
+      showMessage(
+        "local-transfer-message",
+        "Please complete all required local bank details.",
+        true
+      );
       return;
     }
 
-    details = [
-      "LOCAL AUSTRALIAN BANK TRANSFER",
-      `Recipient: ${recipient}`,
-      `Bank: ${bank}`,
-      `Account number: ${accountNumber}`,
-      `BSB: ${bsb}`,
-      `Description: ${description}`
-    ].join(" | ");
+    recipientCountry = "Australia";
+    bankCountry = "Australia";
+    recipientReference = `BSB: ${bsb}`;
 
   } else {
-    const recipient = $("international-recipient-name").value.trim();
-    const recipientCountry = $("international-recipient-country").value.trim();
-    const bank = $("international-bank-name").value.trim();
-    const bankCountry = $("international-bank-country").value.trim();
-    const accountNumber = $("international-account-number").value.trim();
-    const iban = $("international-iban").value.trim();
-    const swift = $("international-swift").value.trim();
-    const description = $("international-description").value.trim();
+    recipientName = $("international-recipient-name").value.trim();
+    recipientCountry = $("international-recipient-country").value.trim();
+    bankName = $("international-bank-name").value.trim();
+    bankCountry = $("international-bank-country").value.trim();
+    accountNumber = $("international-account-number").value.trim();
+    iban = $("international-iban").value.trim();
+    swiftBic = $("international-swift").value.trim();
+    paymentDescription = $("international-description").value.trim();
 
     if (
-      !recipient ||
+      !recipientName ||
       !recipientCountry ||
-      !bank ||
+      !bankName ||
       !bankCountry ||
-      !swift ||
+      !swiftBic ||
       (!accountNumber && !iban)
     ) {
       showMessage(
@@ -622,56 +629,50 @@ async function submitTransfer(event, transferType) {
       );
       return;
     }
-
-    details = [
-      "INTERNATIONAL BANK TRANSFER",
-      `Recipient: ${recipient}`,
-      `Recipient country: ${recipientCountry}`,
-      `Bank: ${bank}`,
-      `Bank country: ${bankCountry}`,
-      `Account number: ${accountNumber}`,
-      `IBAN: ${iban}`,
-      `SWIFT/BIC: ${swift}`,
-      `Description: ${description}`
-    ].join(" | ");
   }
 
   const button = event.submitter;
-  if (button) button.disabled = true;
+
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Submitting...";
+  }
 
   try {
     const { data: authData, error: authError } = await db.auth.getUser();
 
-    console.log("TRANSFER DIAGNOSTIC:", {
-      userId: authData?.user?.id,
-      authError: authError?.message || null,
-      currentUserId: currentUser?.id
-    });
-
     if (authError) throw authError;
-    if (!authData?.user) throw new Error("You are not logged in. Please sign in again.");
 
-    const transferPayload = {
-      sender_id: authData.user.id,
-      recipient_reference: details,
-      amount,
-      currency,
-      status: "pending"
-    };
-
-    console.log("TRANSFER INSERT PAYLOAD:", transferPayload);
-
-    const { data, error } = await db
-      .from("transfer_requests")
-      .insert(transferPayload)
-      .select();
-
-    if (error) {
-      console.error("TRANSFER SUPABASE ERROR:", error);
-      throw error;
+    if (!authData?.user) {
+      throw new Error("You are not logged in. Please sign in again.");
     }
 
-    console.log("TRANSFER INSERT RESULT:", data);
+    if (authData.user.id !== currentUser?.id) {
+      throw new Error("Your session has changed. Please sign in again.");
+    }
+
+    const { data: transferId, error } = await db.rpc(
+      "customer_submit_transfer",
+      {
+        p_recipient_reference: recipientReference,
+        p_amount: amount,
+        p_currency: currency,
+        p_recipient_name: recipientName,
+        p_recipient_country: recipientCountry,
+        p_bank_name: bankName,
+        p_bank_country: bankCountry,
+        p_account_number: accountNumber,
+        p_iban: iban,
+        p_swift_bic: swiftBic,
+        p_payment_description: paymentDescription
+      }
+    );
+
+    if (error) throw error;
+
+    if (!transferId) {
+      throw new Error("The transfer was not confirmed. Please refresh and check your account.");
+    }
 
     $(
       isLocal ? "local-transfer-form" : "international-transfer-form"
@@ -679,23 +680,29 @@ async function submitTransfer(event, transferType) {
 
     showMessage(
       `${prefix}-transfer-message`,
-      "Your transfer request has been submitted"
+      "Your transfer request has been submitted."
     );
 
     await Promise.all([
+      loadAccount(),
       loadRequests(),
       loadTransactions()
     ]);
 
   } catch (error) {
     console.error("TRANSFER SUBMISSION FAILED:", error);
+
     showMessage(
       `${prefix}-transfer-message`,
       error.message || "Could not submit your transfer request.",
       true
     );
+
   } finally {
-    if (button) button.disabled = false;
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Submit Transfer Request";
+    }
   }
 }
 
