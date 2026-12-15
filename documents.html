@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Identity Documents | VANTIQ</title>
+  <link rel="stylesheet" href="styles.css">
+
+  <style>
+    body {
+      margin: 0;
+      padding: 20px;
+      background: #f3f6fb;
+      font-family: Arial, sans-serif;
+    }
+
+    .container {
+      max-width: 600px;
+      margin: 40px auto;
+      padding: 30px;
+      background: white;
+      border-radius: 15px;
+      box-shadow: 0 8px 30px rgba(0,0,0,.08);
+    }
+
+    h1 {
+      text-align: center;
+      color: #142d52;
+    }
+
+    p {
+      color: #68758a;
+      line-height: 1.5;
+    }
+
+    label {
+      display: block;
+      margin-top: 20px;
+      margin-bottom: 8px;
+      font-weight: bold;
+      color: #24344d;
+    }
+
+    input {
+      width: 100%;
+      padding: 13px;
+      border: 1px solid #ccd4df;
+      border-radius: 8px;
+      box-sizing: border-box;
+    }
+
+    button {
+      width: 100%;
+      margin-top: 22px;
+      padding: 14px;
+      border: 0;
+      border-radius: 8px;
+      background: #142d52;
+      color: white;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: .6;
+      cursor: not-allowed;
+    }
+
+    #uploadSection {
+      display: none;
+    }
+
+    #message {
+      margin-top: 18px;
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+
+    .note {
+      font-size: 12px;
+      color: #788397;
+    }
+
+    .back-link {
+      display: block;
+      text-align: center;
+      margin-top: 20px;
+      color: #315b91;
+      text-decoration: none;
+    }
+  </style>
+</head>
+
+<body>
+
+  <main class="container">
+
+    <h1>Identity Verification</h1>
+
+    <p>
+      Sign in using the email address and password you used
+      when registering your VANTIQ account.
+    </p>
+
+    <section id="loginSection">
+
+      <label for="email">Registered Email</label>
+      <input
+        id="email"
+        type="email"
+        autocomplete="email"
+        required
+      >
+
+      <label for="password">Password</label>
+      <input
+        id="password"
+        type="password"
+        autocomplete="current-password"
+        required
+      >
+
+      <button id="loginButton" type="button">
+        Sign In
+      </button>
+
+    </section>
+
+    <section id="uploadSection">
+
+      <p id="signedInMessage"></p>
+
+      <label for="passport">Passport Document</label>
+      <input
+        id="passport"
+        type="file"
+        accept="image/jpeg,image/png,application/pdf"
+      >
+
+      <p class="note">
+        JPEG, PNG or PDF. Maximum 5 MB.
+      </p>
+
+      <label for="selfie">Selfie Photograph</label>
+      <input
+        id="selfie"
+        type="file"
+        accept="image/jpeg,image/png"
+      >
+
+      <p class="note">
+        JPEG or PNG. Maximum 5 MB.
+      </p>
+
+      <button id="uploadButton" type="button">
+        Upload Documents
+      </button>
+
+      <button id="logoutButton" type="button">
+        Sign Out
+      </button>
+
+    </section>
+
+    <p id="message" role="status" aria-live="polite"></p>
+
+    <a href="index.html" class="back-link">
+      Back to Homepage
+    </a>
+
+  </main>
+
+  <script type="module">
+
+    import { createClient } from
+      "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+    const db = createClient(
+      "https://xxwwhzsrmzdtigzsdfma.supabase.co",
+      "sb_publishable_zj-NseBYEWurmx-MEA4lzQ_GRyhDnF8"
+    );
+
+    const loginSection =
+      document.getElementById("loginSection");
+
+    const uploadSection =
+      document.getElementById("uploadSection");
+
+    const message =
+      document.getElementById("message");
+
+    let currentUser = null;
+
+    function showMessage(text) {
+      message.textContent = text;
+    }
+
+    async function showUpload(user) {
+
+      const { data: application, error } = await db
+        .from("registration_applications")
+        .select("id, status")
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (error) {
+        showMessage(error.message);
+        return;
+      }
+
+      if (!application) {
+        showMessage(
+          "No registration application was found for this account."
+        );
+        return;
+      }
+
+      if (application.status !== "pending") {
+        showMessage(
+          "Your application is not pending. Please contact VANTIQ support."
+        );
+        return;
+      }
+
+      currentUser = user;
+
+      loginSection.style.display = "none";
+      uploadSection.style.display = "block";
+
+      document.getElementById("signedInMessage").textContent =
+        "Signed in as " + user.email;
+
+      showMessage("");
+    }
+
+    async function checkSession() {
+
+      const { data, error } = await db.auth.getSession();
+
+      if (error) {
+        showMessage(error.message);
+        return;
+      }
+
+      if (data.session) {
+        await showUpload(data.session.user);
+      }
+    }
+
+    document
+      .getElementById("loginButton")
+      .addEventListener("click", async () => {
+
+        const email =
+          document.getElementById("email").value.trim();
+
+        const password =
+          document.getElementById("password").value;
+
+        const button =
+          document.getElementById("loginButton");
+
+        if (!email || !password) {
+          showMessage("Enter your email and password.");
+          return;
+        }
+
+        button.disabled = true;
+        showMessage("Signing in...");
+
+        try {
+
+          const { data, error } = await db.auth.signInWithPassword({
+            email,
+            password
+          });
+
+          if (error) throw error;
+
+          await showUpload(data.user);
+
+        } catch (error) {
+
+          showMessage(error.message);
+
+        } finally {
+
+          button.disabled = false;
+
+        }
+
+      });
+
+    function validateFile(file, allowedTypes) {
+
+      if (!file) return;
+
+      if (!allowedTypes.includes(file.type)) {
+        throw new Error(
+          "Unsupported file type: " + file.name
+        );
+      }
+
+      if (file.size > 5 * 1024 * 1024) {
+        throw new Error(
+          "Each document must be no larger than 5 MB."
+        );
+      }
+
+    }
+
+    document
+      .getElementById("uploadButton")
+      .addEventListener("click", async () => {
+
+        const passport =
+          document.getElementById("passport").files[0];
+
+        const selfie =
+          document.getElementById("selfie").files[0];
+
+        const button =
+          document.getElementById("uploadButton");
+
+        try {
+
+          if (!currentUser) {
+            throw new Error("Please sign in again.");
+          }
+
+          if (!passport || !selfie) {
+            throw new Error(
+              "Please select both your passport and selfie."
+            );
+          }
+
+          validateFile(passport, [
+            "image/jpeg",
+            "image/png",
+            "application/pdf"
+          ]);
+
+          validateFile(selfie, [
+            "image/jpeg",
+            "image/png"
+          ]);
+
+          button.disabled = true;
+
+          showMessage(
+            "Uploading your documents securely..."
+          );
+
+          const folder = currentUser.id;
+
+          const passportExtension =
+            passport.name.split(".").pop().toLowerCase();
+
+          const selfieExtension =
+            selfie.name.split(".").pop().toLowerCase();
+
+          const passportPath =
+            folder + "/passport-" +
+            crypto.randomUUID() + "." +
+            passportExtension;
+
+          const selfiePath =
+            folder + "/selfie-" +
+            crypto.randomUUID() + "." +
+            selfieExtension;
+
+          const { error: passportError } =
+            await db.storage
+              .from("identity-documents")
+              .upload(passportPath, passport, {
+                contentType: passport.type,
+                upsert: false
+              });
+
+          if (passportError) throw passportError;
+
+          const { error: selfieError } =
+            await db.storage
+              .from("identity-documents")
+              .upload(selfiePath, selfie, {
+                contentType: selfie.type,
+                upsert: false
+              });
+
+          if (selfieError) {
+
+            await db.storage
+              .from("identity-documents")
+              .remove([passportPath]);
+
+            throw selfieError;
+          }
+
+          const { error: updateError } = await db
+            .from("registration_applications")
+            .update({
+              passport_path: passportPath,
+              selfie_path: selfiePath
+            })
+            .eq("user_id", currentUser.id)
+            .eq("status", "pending");
+
+          if (updateError) {
+
+            await db.storage
+              .from("identity-documents")
+              .remove([
+                passportPath,
+                selfiePath
+              ]);
+
+            throw updateError;
+          }
+
+          showMessage(
+            "Your passport and selfie have been uploaded successfully. " +
+            "Your documents are attached to your registration application."
+          );
+
+          document.getElementById("passport").value = "";
+          document.getElementById("selfie").value = "";
+
+        } catch (error) {
+
+          console.error("Document upload error:", error);
+
+          showMessage(
+            error.message || "Document upload failed."
+          );
+
+        } finally {
+
+          button.disabled = false;
+
+        }
+
+      });
+
+    document
+      .getElementById("logoutButton")
+      .addEventListener("click", async () => {
+
+        await db.auth.signOut();
+
+        currentUser = null;
+
+        uploadSection.style.display = "none";
+        loginSection.style.display = "block";
+
+        showMessage("You have signed out.");
+
+      });
+
+    checkSession();
+
+  </script>
+
+</body>
+</html>
