@@ -4,163 +4,288 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Create Account | VANTIQ Bank</title>
+
+  <title>Registration Account | VANTIQ</title>
+
   <link rel="stylesheet" href="styles.css">
+
   <style>
+    body {
+      margin: 0;
+      background: #f3f6fb;
+      font-family: Arial, sans-serif;
+    }
+
     .register-container {
-      max-width: 650px;
-      margin: 60px auto;
-      padding: 30px;
-      background: white;
+      max-width: 620px;
+      margin: 45px auto;
+      padding: 32px;
+      background: #ffffff;
       border-radius: 16px;
       box-shadow: 0 8px 30px rgba(0,0,0,.08);
     }
-    .register-container h1 { text-align: center; }
-    .register-container label {
-      display: block;
-      margin-top: 16px;
-      font-weight: 600;
+
+    h1 {
+      text-align: center;
+      color: #142d52;
+      margin-bottom: 10px;
     }
-    .register-container input {
+
+    .register-subtitle {
+      text-align: center;
+      color: #68758a;
+      margin-bottom: 25px;
+    }
+
+    .notice {
+      background: #eef4ff;
+      color: #28466e;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-bottom: 22px;
+      line-height: 1.5;
+    }
+
+    label {
+      display: block;
+      margin-top: 17px;
+      margin-bottom: 7px;
+      font-weight: 600;
+      color: #24344d;
+    }
+
+    input {
       width: 100%;
       padding: 13px;
-      margin-top: 7px;
-      border: 1px solid #ccc;
+      border: 1px solid #ccd4df;
       border-radius: 8px;
       box-sizing: border-box;
+      font-size: 15px;
     }
-    .register-container button {
+
+    input:focus {
+      outline: none;
+      border-color: #315b91;
+    }
+
+    .upload-note {
+      font-size: 12px;
+      color: #788397;
+      margin-top: 6px;
+    }
+
+    button {
       width: 100%;
-      margin-top: 24px;
-      padding: 14px;
-      border: 0;
+      margin-top: 27px;
+      padding: 15px;
+      border: none;
       border-radius: 8px;
       background: #142d52;
       color: white;
+      font-size: 16px;
       font-weight: bold;
       cursor: pointer;
     }
-    #message { margin-top: 18px; text-align: center; }
-    .demo-note { font-size: 13px; color: #666; }
+
+    button:disabled {
+      opacity: .6;
+      cursor: not-allowed;
+    }
+
+    #message {
+      margin-top: 18px;
+      text-align: center;
+      line-height: 1.5;
+    }
+
+    .back-link {
+      display: block;
+      text-align: center;
+      margin-top: 22px;
+      color: #315b91;
+      text-decoration: none;
+    }
   </style>
 </head>
+
 <body>
 
-<div class="register-container">
-  <h1>Create Your VANTIQ Profile</h1>
-  <p class="demo-note">
-    Registration prototype. This does not open a real bank account
-    or issue a real bank account number.
-  </p>
+  <main class="register-container">
 
-  <form id="registrationForm">
-    <label>Full name</label>
-    <input id="fullName" type="text" autocomplete="name" required>
+    <h1>Registration Account</h1>
 
-    <label>Residential address</label>
-    <input id="address" type="text" autocomplete="street-address" required>
+    <p class="register-subtitle">
+      Complete the form below to register your VANTIQ profile.
+    </p>
 
-    <label>Date of birth</label>
-    <input id="dob" type="date" required>
+    <div class="notice">
+      Welcome to VANTIQ. Please complete your registration details below.
+    </div>
 
-    <label>Country of origin</label>
-    <input id="country" type="text" required>
+    <form id="registrationForm">
 
-    <label>Email address</label>
-    <input id="email" type="email" autocomplete="email" required>
+      <label for="fullName">Full Name</label>
+      <input id="fullName" type="text" autocomplete="name" required>
 
-    <label>Phone number</label>
-    <input id="phone" type="tel" autocomplete="tel" required>
+      <label for="address">Residential Address</label>
+      <input id="address" type="text" autocomplete="street-address" required>
 
-    <label>Password</label>
-    <input id="password" type="password"
-           autocomplete="new-password" minlength="12" required>
+      <label for="dob">Date of Birth</label>
+      <input id="dob" type="date" required>
 
-    <button type="submit" id="submitButton">Create Profile</button>
-  </form>
+      <label for="country">Country of Origin</label>
+      <input id="country" type="text" required>
 
-  <p id="message" role="status"></p>
-</div>
+      <label for="email">Email Address</label>
+      <input id="email" type="email" autocomplete="email" required>
 
-<script type="module">
-import { createClient } from
-  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+      <label for="phone">Phone Number</label>
+      <input id="phone" type="tel" autocomplete="tel" required>
 
-const SUPABASE_URL = "https://xxwwhzsrmzdtigzsdfma.supabase.co";
-const SUPABASE_KEY = "sb_publishable_zj-NseBYEWurmx-MEA4lzQ_GRyhDnF8";
+      <label for="password">Create Password</label>
+      <input
+        id="password"
+        type="password"
+        autocomplete="new-password"
+        minlength="12"
+        required
+      >
 
-const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+      <label for="passport">Passport Document</label>
+      <input
+        id="passport"
+        type="file"
+        accept=".jpg,.jpeg,.png,.pdf"
+        disabled
+      >
+      <p class="upload-note">
+        Passport upload will be available after secure document storage is configured.
+      </p>
 
-const form = document.getElementById("registrationForm");
-const message = document.getElementById("message");
-const button = document.getElementById("submitButton");
+      <label for="selfie">Selfie Photograph</label>
+      <input
+        id="selfie"
+        type="file"
+        accept="image/jpeg,image/png"
+        disabled
+      >
+      <p class="upload-note">
+        Selfie upload will be available after secure document storage is configured.
+      </p>
 
-form.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  button.disabled = true;
-  message.textContent = "Creating your profile...";
+      <button type="submit" id="submitButton">
+        Create Registration Account
+      </button>
 
-  const fullName = document.getElementById("fullName").value.trim();
-  const address = document.getElementById("address").value.trim();
-  const dob = document.getElementById("dob").value;
-  const country = document.getElementById("country").value.trim();
-  const email = document.getElementById("email").value.trim();
-  const phone = document.getElementById("phone").value.trim();
-  const password = document.getElementById("password").value;
+    </form>
 
-  if (dob >= new Date().toISOString().slice(0, 10)) {
-    message.textContent = "Please enter a valid date of birth.";
-    button.disabled = false;
-    return;
-  }
+    <p id="message" role="status"></p>
 
-  try {
-    const { data, error } = await db.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { full_name: fullName }
+    <a href="index.html" class="back-link">
+      Back to Homepage
+    </a>
+
+  </main>
+
+  <script type="module">
+
+    import { createClient } from
+      "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+    const SUPABASE_URL =
+      "https://xxwwhzsrmzdtigzsdfma.supabase.co";
+
+    const SUPABASE_KEY =
+      "sb_publishable_zj-NseBYEWurmx-MEA4lzQ_GRyhDnF8";
+
+    const db = createClient(
+      SUPABASE_URL,
+      SUPABASE_KEY
+    );
+
+    const form = document.getElementById("registrationForm");
+    const message = document.getElementById("message");
+    const button = document.getElementById("submitButton");
+
+    form.addEventListener("submit", async (event) => {
+
+      event.preventDefault();
+
+      button.disabled = true;
+      message.textContent = "Creating your registration...";
+
+      const fullName = document.getElementById("fullName").value.trim();
+      const address = document.getElementById("address").value.trim();
+      const dob = document.getElementById("dob").value;
+      const country = document.getElementById("country").value.trim();
+      const email = document.getElementById("email").value.trim();
+      const phone = document.getElementById("phone").value.trim();
+      const password = document.getElementById("password").value;
+
+      try {
+
+        if (dob >= new Date().toISOString().slice(0, 10)) {
+          throw new Error("Please enter a valid date of birth.");
+        }
+
+        const { data, error } = await db.auth.signUp({
+          email,
+          password,
+          options: {
+            data: {
+              full_name: fullName
+            }
+          }
+        });
+
+        if (error) throw error;
+
+        if (!data.user) {
+          throw new Error("Registration could not be completed.");
+        }
+
+        if (data.session) {
+
+          const { error: insertError } = await db
+            .from("registration_applications")
+            .insert({
+              user_id: data.user.id,
+              full_name: fullName,
+              residential_address: address,
+              date_of_birth: dob,
+              country_of_origin: country,
+              email: email,
+              phone_number: phone
+            });
+
+          if (insertError) throw insertError;
+
+          message.textContent =
+            "Your registration has been submitted successfully.";
+
+          form.reset();
+
+        } else {
+
+          message.textContent =
+            "Please check your email to verify your address. Your application must be submitted after verification.";
+
+        }
+
+      } catch (error) {
+
+        message.textContent = error.message;
+
+      } finally {
+
+        button.disabled = false;
+
       }
+
     });
 
-    if (error) throw error;
-
-    if (!data.user) {
-      throw new Error("Registration could not be completed.");
-    }
-
-    if (!data.session) {
-      message.textContent =
-        "Check your email to verify your address. After verification, sign in to continue.";
-      form.reset();
-      return;
-    }
-
-    const { error: insertError } = await db
-      .from("registration_applications")
-      .insert({
-        user_id: data.user.id,
-        full_name: fullName,
-        residential_address: address,
-        date_of_birth: dob,
-        country_of_origin: country,
-        email,
-        phone_number: phone
-      });
-
-    if (insertError) throw insertError;
-
-    message.textContent =
-      "Your profile has been submitted for admin review.";
-    form.reset();
-
-  } catch (error) {
-    message.textContent = error.message;
-  } finally {
-    button.disabled = false;
-  }
-});
-</script>
+  </script>
 
 </body>
 </html>
