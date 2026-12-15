@@ -310,19 +310,12 @@ function renderCustomers(rows) {
           return `
             <tr>
               <td>${escapeHTML(row.full_name || "Not provided")}</td>
-
               <td>${escapeHTML(row.email || "Not provided")}</td>
-
-              <td>
-                ${escapeHTML(account?.account_number || "Not assigned")}
-              </td>
-
+              <td>${escapeHTML(account?.account_number || "Not assigned")}</td>
               <td>${escapeHTML(row.account_status || "—")}</td>
-
               <td>
                 <strong>${escapeHTML(formatMoney(balance, currency))}</strong>
               </td>
-
               <td>
                 <button class="action"
                   data-balance-action="credit"
@@ -343,7 +336,6 @@ function renderCustomers(rows) {
                   </button>
                 ` : ""}
               </td>
-
               <td>${escapeHTML(formatDate(row.created_at))}</td>
             </tr>
           `;
@@ -398,17 +390,13 @@ function renderAccountTransactions() {
         ${accountTransactions.map(row => `
           <tr>
             <td>${escapeHTML(customerName(row.user_id))}</td>
-
             <td>${escapeHTML(row.transaction_type)}</td>
-
             <td>
               ${escapeHTML(formatMoney(row.amount, row.currency))}
             </td>
-
             <td>
               ${escapeHTML(row.description || row.reference || "—")}
             </td>
-
             <td>${escapeHTML(formatDate(row.created_at))}</td>
           </tr>
         `).join("")}
@@ -442,6 +430,8 @@ function renderRegistrationApplications(rows) {
           <th>Date of birth</th>
           <th>Residential address</th>
           <th>Country of origin</th>
+          <th>Passport</th>
+          <th>Selfie</th>
           <th>Status</th>
           <th>Submitted</th>
           <th>Account number</th>
@@ -456,6 +446,22 @@ function renderRegistrationApplications(rows) {
           );
 
           const accountNumber = account?.account_number || "";
+
+          const passportButton = row.passport_path
+            ? `<button class="action"
+                data-view-document="passport"
+                data-id="${escapeHTML(row.id)}">
+                View Passport
+              </button>`
+            : "Not uploaded";
+
+          const selfieButton = row.selfie_path
+            ? `<button class="action"
+                data-view-document="selfie"
+                data-id="${escapeHTML(row.id)}">
+                View Selfie
+              </button>`
+            : "Not uploaded";
 
           let actions = "No actions";
 
@@ -483,11 +489,11 @@ function renderRegistrationApplications(rows) {
               <td>${escapeHTML(row.date_of_birth)}</td>
               <td>${escapeHTML(row.residential_address)}</td>
               <td>${escapeHTML(row.country_of_origin)}</td>
+              <td>${passportButton}</td>
+              <td>${selfieButton}</td>
               <td>${escapeHTML(statusLabel(row.status))}</td>
               <td>${escapeHTML(formatDate(row.created_at))}</td>
-              <td>
-                ${escapeHTML(accountNumber || "Not assigned")}
-              </td>
+              <td>${escapeHTML(accountNumber || "Not assigned")}</td>
               <td>${actions}</td>
             </tr>
           `;
@@ -592,7 +598,6 @@ function renderRequests(tableName, containerId, rows, columns) {
           ${columns.map(column =>
             `<th>${escapeHTML(column.label)}</th>`
           ).join("")}
-
           <th>Status</th>
           <th>Created</th>
           <th>Actions</th>
@@ -686,9 +691,7 @@ function renderRequests(tableName, containerId, rows, columns) {
               }).join("")}
 
               <td>${escapeHTML(statusLabel(row.status))}</td>
-
               <td>${escapeHTML(formatDate(row.created_at))}</td>
-
               <td>${actions}</td>
             </tr>
           `;
@@ -841,6 +844,97 @@ async function loadDashboard() {
 // ============================================
 
 document.addEventListener("click", async event => {
+
+  // ==========================================
+  // VIEW PASSPORT OR SELFIE
+  // ==========================================
+
+  const documentButton = event.target.closest(
+    "button[data-view-document]"
+  );
+
+  if (documentButton) {
+    const applicationId = documentButton.dataset.id;
+    const documentType = documentButton.dataset.viewDocument;
+
+    const application = registrationApplications.find(
+      row => row.id === applicationId
+    );
+
+    if (!application) {
+      showDashboardMessage("Registration application not found.");
+      return;
+    }
+
+    const documentPath =
+      documentType === "passport"
+        ? application.passport_path
+        : documentType === "selfie"
+          ? application.selfie_path
+          : null;
+
+    if (!documentPath) {
+      showDashboardMessage("This document has not been uploaded.");
+      return;
+    }
+
+    // Only allow files inside this applicant's folder.
+    if (
+      typeof documentPath !== "string" ||
+      !documentPath.startsWith(application.user_id + "/")
+    ) {
+      showDashboardMessage("Invalid document path.");
+      return;
+    }
+
+    // Open a blank tab immediately to avoid popup blocking.
+    const previewWindow = window.open("about:blank", "_blank");
+
+    if (!previewWindow) {
+      showDashboardMessage(
+        "Your browser blocked the document window. Allow pop-ups and try again."
+      );
+      return;
+    }
+
+    documentButton.disabled = true;
+
+    showDashboardMessage(
+      `Opening applicant's ${documentType}...`
+    );
+
+    try {
+      const { data, error } = await client.storage
+        .from("identity-documents")
+        .createSignedUrl(documentPath, 300);
+
+      if (error) throw error;
+
+      if (!data?.signedUrl) {
+        throw new Error("A viewing link could not be created.");
+      }
+
+      previewWindow.location.href = data.signedUrl;
+
+      showDashboardMessage(
+        `${documentType === "passport" ? "Passport" : "Selfie"} opened. The temporary viewing link expires in 5 minutes.`
+      );
+
+    } catch (error) {
+      console.error("Document viewing error:", error);
+
+      previewWindow.close();
+
+      showDashboardMessage(
+        "Document viewing error: " + error.message
+      );
+
+    } finally {
+      documentButton.disabled = false;
+    }
+
+    return;
+  }
 
   // ==========================================
   // APPROVE OR REJECT REGISTRATION
