@@ -4,9 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
   <title>Registration Account | VANTIQ</title>
-
   <link rel="stylesheet" href="styles.css">
 
   <style>
@@ -20,7 +18,7 @@
       max-width: 620px;
       margin: 45px auto;
       padding: 32px;
-      background: #ffffff;
+      background: #fff;
       border-radius: 16px;
       box-shadow: 0 8px 30px rgba(0,0,0,.08);
     }
@@ -97,6 +95,7 @@
       margin-top: 18px;
       text-align: center;
       line-height: 1.5;
+      overflow-wrap: anywhere;
     }
 
     .back-link {
@@ -110,7 +109,6 @@
 </head>
 
 <body>
-
   <main class="register-container">
 
     <h1>Registration Account</h1>
@@ -126,10 +124,12 @@
     <form id="registrationForm">
 
       <label for="fullName">Full Name</label>
-      <input id="fullName" type="text" autocomplete="name" required>
+      <input id="fullName" type="text"
+             autocomplete="name" required>
 
       <label for="address">Residential Address</label>
-      <input id="address" type="text" autocomplete="street-address" required>
+      <input id="address" type="text"
+             autocomplete="street-address" required>
 
       <label for="dob">Date of Birth</label>
       <input id="dob" type="date" required>
@@ -138,38 +138,28 @@
       <input id="country" type="text" required>
 
       <label for="email">Email Address</label>
-      <input id="email" type="email" autocomplete="email" required>
+      <input id="email" type="email"
+             autocomplete="email" required>
 
       <label for="phone">Phone Number</label>
-      <input id="phone" type="tel" autocomplete="tel" required>
+      <input id="phone" type="tel"
+             autocomplete="tel" required>
 
       <label for="password">Create Password</label>
-      <input
-        id="password"
-        type="password"
-        autocomplete="new-password"
-        minlength="12"
-        required
-      >
+      <input id="password" type="password"
+             autocomplete="new-password"
+             minlength="12" required>
 
       <label for="passport">Passport Document</label>
-      <input
-        id="passport"
-        type="file"
-        accept=".jpg,.jpeg,.png,.pdf"
-        disabled
-      >
+      <input id="passport" type="file"
+             accept=".jpg,.jpeg,.png,.pdf" disabled>
       <p class="upload-note">
         Passport upload will be available after secure document storage is configured.
       </p>
 
       <label for="selfie">Selfie Photograph</label>
-      <input
-        id="selfie"
-        type="file"
-        accept="image/jpeg,image/png"
-        disabled
-      >
+      <input id="selfie" type="file"
+             accept="image/jpeg,image/png" disabled>
       <p class="upload-note">
         Selfie upload will be available after secure document storage is configured.
       </p>
@@ -180,7 +170,7 @@
 
     </form>
 
-    <p id="message" role="status"></p>
+    <p id="message" role="status" aria-live="polite"></p>
 
     <a href="index.html" class="back-link">
       Back to Homepage
@@ -189,7 +179,6 @@
   </main>
 
   <script type="module">
-
     import { createClient } from
       "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
@@ -209,32 +198,59 @@
     const button = document.getElementById("submitButton");
 
     form.addEventListener("submit", async (event) => {
-
       event.preventDefault();
 
       button.disabled = true;
       message.textContent = "Creating your registration...";
 
-      const fullName = document.getElementById("fullName").value.trim();
-      const address = document.getElementById("address").value.trim();
-      const dob = document.getElementById("dob").value;
-      const country = document.getElementById("country").value.trim();
-      const email = document.getElementById("email").value.trim();
-      const phone = document.getElementById("phone").value.trim();
-      const password = document.getElementById("password").value;
+      const fullName =
+        document.getElementById("fullName").value.trim();
+
+      const address =
+        document.getElementById("address").value.trim();
+
+      const dob =
+        document.getElementById("dob").value;
+
+      const country =
+        document.getElementById("country").value.trim();
+
+      const email =
+        document.getElementById("email").value.trim();
+
+      const phone =
+        document.getElementById("phone").value.trim();
+
+      const password =
+        document.getElementById("password").value;
 
       try {
+        if (!fullName || !address || !dob ||
+            !country || !email || !phone || !password) {
+          throw new Error("Please complete all required fields.");
+        }
 
         if (dob >= new Date().toISOString().slice(0, 10)) {
           throw new Error("Please enter a valid date of birth.");
+        }
+
+        if (password.length < 12) {
+          throw new Error("Your password must contain at least 12 characters.");
         }
 
         const { data, error } = await db.auth.signUp({
           email,
           password,
           options: {
+            emailRedirectTo:
+              "https://cxk4rm9yk5-netizen.github.io/vantiq-bank/index.html",
+
             data: {
-              full_name: fullName
+              full_name: fullName,
+              residential_address: address,
+              date_of_birth: dob,
+              country_of_origin: country,
+              phone_number: phone
             }
           }
         });
@@ -245,47 +261,27 @@
           throw new Error("Registration could not be completed.");
         }
 
-        if (data.session) {
-
-          const { error: insertError } = await db
-            .from("registration_applications")
-            .insert({
-              user_id: data.user.id,
-              full_name: fullName,
-              residential_address: address,
-              date_of_birth: dob,
-              country_of_origin: country,
-              email: email,
-              phone_number: phone
-            });
-
-          if (insertError) throw insertError;
-
-          message.textContent =
-            "Your registration has been submitted successfully.";
-
-          form.reset();
-
-        } else {
-
-          message.textContent =
-            "Please check your email to verify your address. Your application must be submitted after verification.";
-
+        // Supabase may return no identities for an already registered email.
+        if (data.user.identities &&
+            data.user.identities.length === 0) {
+          throw new Error(
+            "This email may already be registered. Please use another email or sign in."
+          );
         }
 
+        message.textContent =
+          "Your registration application has been submitted. Please check your email and verify your address. Your application will appear in the admin dashboard.";
+
+        form.reset();
+
       } catch (error) {
-
-        message.textContent = error.message;
-
+        console.error("Registration error:", error);
+        message.textContent = error.message ||
+          "Registration failed. Please try again.";
       } finally {
-
         button.disabled = false;
-
       }
-
     });
-
   </script>
-
 </body>
 </html>
