@@ -235,14 +235,23 @@ async function loadTransactions() {
     return;
   }
 
-  body.innerHTML = data.map((item) => `
-    <tr>
-      <td>${escapeHtml(formatDate(item.created_at))}</td>
-      <td>${escapeHtml(item.transaction_type || "Transaction")}</td>
-      <td>${escapeHtml(item.description || item.reference || "Account transaction")}</td>
-      <td>${escapeHtml(formatAmount(item.amount, item.currency))}</td>
-    </tr>
-  `).join("");
+  body.innerHTML = data.map((item) => {
+    let description =
+      item.description || item.reference || "Account transaction";
+
+    if (description === "Withdrawal reserved") {
+      description = "Pending";
+    }
+
+    return `
+      <tr>
+        <td>${escapeHtml(formatDate(item.created_at))}</td>
+        <td>${escapeHtml(item.transaction_type || "Transaction")}</td>
+        <td>${escapeHtml(description)}</td>
+        <td>${escapeHtml(formatAmount(item.amount, item.currency))}</td>
+      </tr>
+    `;
+  }).join("");
 }
 
 // --------------------------------------------------
@@ -590,12 +599,11 @@ async function submitWithdrawal(event) {
 
     $("withdrawal-form").reset();
 
-    // Reapply the selector's default state after resetting.
     $("withdrawal-type").dispatchEvent(new Event("change"));
 
     showMessage(
       "withdrawal-message",
-      "Your withdrawal request has been submitted successfully. Your balance has been reserved and the request is Pending."
+      "Your withdrawal request has been submitted"
     );
 
     await refreshDashboard();
@@ -709,17 +717,46 @@ async function submitTransfer(event, transferType) {
   if (button) button.disabled = true;
 
   try {
-    const { error } = await db
-      .from("transfer_requests")
-      .insert({
-        sender_id: currentUser.id,
-        recipient_reference: details,
-        amount,
-        currency,
-        status: "Pending"
-      });
+    // Get the authenticated user directly from Supabase.
+    const { data: authData, error: authError } =
+      await db.auth.getUser();
 
-    if (error) throw error;
+    // Log the authentication result for diagnosis.
+    console.log("TRANSFER DIAGNOSTIC:", {
+      userId: authData?.user?.id,
+      authError: authError?.message || null,
+      currentUserId: currentUser?.id
+    });
+
+    if (authError) throw authError;
+
+    if (!authData?.user) {
+      throw new Error("You are not logged in. Please sign in again.");
+    }
+
+    // Use the authenticated user's actual UID.
+    const transferPayload = {
+      sender_id: authData.user.id,
+      recipient_reference: details,
+      amount: amount,
+      currency: currency,
+      status: "pending"
+    };
+
+    // Log the exact payload being sent to Supabase.
+    console.log("TRANSFER INSERT PAYLOAD:", transferPayload);
+
+    const { data, error } = await db
+      .from("transfer_requests")
+      .insert(transferPayload)
+      .select();
+
+    if (error) {
+      console.error("TRANSFER SUPABASE ERROR:", error);
+      throw error;
+    }
+
+    console.log("TRANSFER INSERT RESULT:", data);
 
     $(
       isLocal
@@ -735,7 +772,7 @@ async function submitTransfer(event, transferType) {
     await loadRequests();
 
   } catch (error) {
-    console.error(error);
+    console.error("TRANSFER SUBMISSION FAILED:", error);
 
     showMessage(
       `${prefix}-transfer-message`,
