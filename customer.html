@@ -1,512 +1,1037 @@
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>VANTIQ Bank | Customer Dashboard</title>
-  <style>
-    :root {
-      --navy: #071b3b;
-      --blue: #1256b9;
-      --light-blue: #eaf2ff;
-      --gold: #e7c779;
-      --text: #17243a;
-      --muted: #6b7890;
-      --white: #ffffff;
-      --border: #e3eaf3;
-      --green: #16865b;
-      --red: #c23b47;
+// VANTIQ BANK - CUSTOMER DASHBOARD
+
+const SUPABASE_URL = "https://xxwwhzsrmzdtigzsdfma.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_zj-NseBYEWurmx-MEA4lzQ_GRyhDnF8";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_ANON_KEY,
+  {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true
     }
-    * { box-sizing: border-box; }
-    body { margin: 0; background: #f2f5fa; color: var(--text); font-family: Arial, Helvetica, sans-serif; }
-    button, input, select, textarea { font: inherit; }
-    button { cursor: pointer; }
-    .hidden { display: none !important; }
-    .login-wrap { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: linear-gradient(135deg, #071b3b, #145bb9); }
-    .login-card { width: 100%; max-width: 420px; background: white; border-radius: 20px; padding: 32px; box-shadow: 0 20px 60px #001b4433; }
-    .brand { font-size: 25px; font-weight: 800; letter-spacing: 2px; color: var(--navy); }
-    .brand span { color: var(--blue); }
-    .login-card h1 { margin: 25px 0 8px; font-size: 25px; }
-    .muted { color: var(--muted); line-height: 1.5; }
-    .field { margin: 16px 0; }
-    .field label { display: block; font-weight: 700; font-size: 13px; margin-bottom: 7px; }
-    .field input, .field select, .field textarea { width: 100%; padding: 13px 14px; border: 1px solid var(--border); border-radius: 10px; background: white; outline: none; }
-    .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--blue); box-shadow: 0 0 0 3px #1256b918; }
-    .primary-btn, .secondary-btn, .danger-btn { border: 0; border-radius: 10px; padding: 12px 17px; font-weight: 700; }
-    .primary-btn { background: var(--blue); color: white; }
-    .primary-btn:hover { background: #0d4699; }
-    .primary-btn:disabled { opacity: .6; cursor: not-allowed; }
-    .secondary-btn { background: #eaf1fc; color: var(--navy); }
-    .danger-btn { background: #fff0f0; color: var(--red); }
-    .full { width: 100%; }
-    .message { margin-top: 12px; font-size: 14px; color: var(--red); }
-    .forgot-password-wrap { text-align: right; margin: -5px 0 18px; }
-    .forgot-password-btn { background: none; border: 0; color: var(--blue); font-weight: 700; cursor: pointer; padding: 5px 0; }
-    .forgot-password-btn:hover { text-decoration: underline; }
-    .topbar { background: var(--navy); color: white; min-height: 70px; display: flex; align-items: center; justify-content: space-between; padding: 12px 22px; gap: 12px; position: sticky; top: 0; z-index: 20; box-shadow: 0 4px 15px #00142e30; }
-    .topbar-left, .topbar-right { display: flex; align-items: center; gap: 12px; }
-    .topbar .brand { color: white; font-size: 21px; }
-    .topbar .brand span { color: var(--gold); }
-    .top-btn { border: 1px solid #ffffff45; background: #ffffff12; color: white; border-radius: 9px; padding: 10px 13px; font-weight: 700; }
-    .top-btn:hover { background: #ffffff25; }
-    .menu-toggle { font-size: 21px; min-width: 44px; }
-    .menu-panel { position: absolute; top: 65px; right: 18px; width: 245px; background: white; color: var(--text); border-radius: 14px; box-shadow: 0 14px 40px #00142e30; padding: 9px; z-index: 30; }
-    .menu-panel button { width: 100%; text-align: left; background: transparent; border: 0; padding: 12px; border-radius: 8px; color: var(--text); font-weight: 600; }
-    .menu-panel button:hover { background: var(--light-blue); color: var(--blue); }
-    .menu-panel .menu-logout { color: var(--red); }
-    .page { max-width: 1180px; margin: auto; padding: 25px 20px 55px; }
-    .welcome { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin: 8px 0 23px; }
-    .welcome h1 { font-size: 27px; margin: 0 0 7px; color: var(--navy); }
-    .welcome p { margin: 0; color: var(--muted); }
-    .date-time { text-align: right; color: var(--muted); font-size: 13px; line-height: 1.8; }
-    .balance-card { position: relative; overflow: hidden; min-height: 225px; border-radius: 22px; padding: 25px 27px; color: white; background: linear-gradient(120deg, #071b3b 0%, #104b96 58%, #1d70c7 100%); box-shadow: 0 17px 35px #0b397333; margin-bottom: 24px; }
-    .balance-card::before, .balance-card::after { content: ""; position: absolute; border: 1px solid #ffffff20; border-radius: 50%; width: 260px; height: 260px; right: -80px; top: -115px; }
-    .balance-card::after { width: 190px; height: 190px; right: 40px; top: 100px; }
-    .balance-content { position: relative; z-index: 1; }
-    .card-top { display: flex; justify-content: space-between; align-items: center; }
-    .card-label { color: #d4e4ff; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; }
-    .card-chip { width: 42px; height: 31px; border-radius: 7px; background: linear-gradient(135deg, #f5e2a5, #c59c4c); border: 1px solid #fff7d2; position: relative; }
-    .card-chip::before { content: ""; position: absolute; left: 13px; right: 13px; top: 0; bottom: 0; border-left: 1px solid #94733c; border-right: 1px solid #94733c; }
-    .balance-amount { font-size: clamp(30px, 5vw, 43px); font-weight: 800; margin: 18px 0 6px; letter-spacing: .5px; }
-    .card-number { color: #d5e4fa; letter-spacing: 3px; font-size: 13px; margin-top: 15px; }
-    .card-bottom { display: flex; justify-content: space-between; align-items: end; gap: 12px; }
-    .card-updated { font-size: 12px; color: #d5e4fa; margin-top: 8px; }
-    .refresh-btn { background: #ffffff20; border: 1px solid #ffffff50; color: white; padding: 9px 12px; border-radius: 9px; font-weight: 700; }
-    .quick-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 20px 0 28px; }
-    .quick-actions button { background: white; border: 1px solid var(--border); border-radius: 13px; padding: 17px 10px; color: var(--navy); font-weight: 700; box-shadow: 0 4px 14px #102c5010; }
-    .quick-actions button:hover { border-color: #9bbce9; background: #f8fbff; }
-    .quick-icon { display: block; font-size: 22px; margin-bottom: 7px; }
-    .section { background: white; border: 1px solid var(--border); border-radius: 16px; padding: 23px; margin: 18px 0; box-shadow: 0 5px 18px #102c5009; }
-    .section h2 { margin: 0 0 6px; color: var(--navy); font-size: 20px; }
-    .section h3 { margin: 18px 0 10px; color: var(--navy); font-size: 16px; }
-    .section-intro { color: var(--muted); font-size: 14px; margin: 0 0 18px; }
-    .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 15px; }
-    .form-grid .wide { grid-column: 1 / -1; }
-    .section-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
-    .status { display: inline-block; border-radius: 20px; padding: 5px 10px; font-size: 12px; font-weight: 700; background: #fff4d8; color: #94620b; }
-    .status.completed, .status.approved { background: #e5f7ee; color: #147348; }
-    .status.rejected { background: #ffebeb; color: #b32d38; }
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; min-width: 580px; }
-    th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--border); font-size: 13px; }
-    th { color: var(--muted); background: #f8faff; }
-    .empty { padding: 20px 0; color: var(--muted); font-size: 14px; }
-    .profile-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; }
-    .profile-item { background: #f7f9fd; padding: 14px; border-radius: 10px; }
-    .profile-item small { color: var(--muted); display: block; margin-bottom: 5px; }
-    .profile-item strong { overflow-wrap: anywhere; }
-    @media (max-width: 700px) {
-      .topbar { padding: 11px 13px; }
-      .topbar .brand { font-size: 17px; }
-      .top-btn { padding: 9px 10px; font-size: 13px; }
-      .page { padding: 20px 13px 40px; }
-      .welcome h1 { font-size: 23px; }
-      .date-time { text-align: left; }
-      .quick-actions { grid-template-columns: repeat(2, 1fr); }
-      .form-grid, .profile-grid { grid-template-columns: 1fr; }
-      .form-grid .wide { grid-column: auto; }
-      .balance-card { padding: 21px; }
-      .section { padding: 18px; }
+  }
+);
+
+let currentUser = null;
+let customerProfile = null;
+let customerAccount = null;
+let portalLoadPromise = null;
+let activePortalUserId = null;
+let authSubscription = null;
+
+const $ = (id) => document.getElementById(id);
+
+function showMessage(id, message, isError = false) {
+  const element = $(id);
+  if (!element) return;
+  element.textContent = message;
+  element.style.color = isError ? "#c23b47" : "#16865b";
+}
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[character]);
+}
+
+function isApprovedCustomer() {
+  return String(customerProfile?.account_status || "").toLowerCase() === "active";
+}
+
+function accountCurrency() {
+  return customerAccount?.currency || "AUD";
+}
+
+function formatAmount(amount, currency = accountCurrency()) {
+  return `${Number(amount || 0).toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 8
+  })} ${currency}`;
+}
+
+function formatDate(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
+}
+
+function syncCurrencySelectors() {
+  const currency = accountCurrency();
+
+  [
+    "deposit-currency",
+    "withdrawal-currency",
+    "local-currency",
+    "international-currency"
+  ].forEach((id) => {
+    const element = $(id);
+    if (!element) return;
+
+    const optionExists = Array.from(element.options).some(
+      option => option.value === currency
+    );
+
+    if (optionExists) element.value = currency;
+  });
+}
+
+function updateDashboardClock() {
+  const now = new Date();
+  const hour = now.getHours();
+
+  let greeting = "Good evening";
+  if (hour < 12) greeting = "Good morning";
+  else if (hour < 18) greeting = "Good afternoon";
+
+  const firstName = customerProfile?.full_name
+    ? customerProfile.full_name.trim().split(/\s+/)[0]
+    : "";
+
+  if ($("greeting-message")) {
+    $("greeting-message").textContent =
+      `${greeting}${firstName ? `, ${firstName}` : ""}!`;
+  }
+
+  if ($("live-date")) {
+    $("live-date").textContent = now.toLocaleDateString(undefined, {
+      weekday: "long",
+      year: "numeric",
+      month: "long",
+      day: "numeric"
+    });
+  }
+
+  if ($("live-clock")) {
+    $("live-clock").textContent = now.toLocaleTimeString();
+  }
+}
+
+function showDashboard() {
+  $("login-screen")?.classList.add("hidden");
+  $("dashboard")?.classList.remove("hidden");
+  updateDashboardClock();
+}
+
+function showLogin() {
+  $("dashboard")?.classList.add("hidden");
+  $("login-screen")?.classList.remove("hidden");
+}
+
+function navigateTo(sectionName) {
+  document.querySelectorAll(".dashboard-section").forEach((section) => {
+    section.classList.add("hidden");
+  });
+
+  const target = $(`${sectionName}-section`);
+  if (target) target.classList.remove("hidden");
+
+  $("menu-panel")?.classList.add("hidden");
+  $("menu-toggle")?.setAttribute("aria-expanded", "false");
+
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+// CUSTOMER PROFILE
+
+async function loadProfile() {
+  const { data, error } = await db
+    .from("customer_profiles")
+    .select("id, full_name, email, account_status")
+    .eq("id", currentUser.id)
+    .maybeSingle();
+
+  if (error) throw error;
+
+  // No customer profile means the application has not been approved.
+  customerProfile = data || {
+    id: currentUser.id,
+    full_name: currentUser.user_metadata?.full_name || "Customer",
+    email: currentUser.email || "",
+    account_status: "Pending approval"
+  };
+
+  const name = customerProfile.full_name || "Customer";
+  const email = customerProfile.email || currentUser.email || "—";
+  const status = customerProfile.account_status || "Pending approval";
+
+  if ($("home-customer-name")) {
+    $("home-customer-name").textContent = name;
+  }
+
+  if ($("home-account-status")) {
+    $("home-account-status").textContent = status;
+  }
+
+  if ($("profile-name")) $("profile-name").textContent = name;
+  if ($("profile-email")) $("profile-email").textContent = email;
+  if ($("profile-status")) $("profile-status").textContent = status;
+
+  updateDashboardClock();
+}
+
+// CUSTOMER ACCOUNT
+
+async function loadAccount() {
+  customerAccount = null;
+
+  if (!isApprovedCustomer()) {
+    if ($("balance-amount")) {
+      $("balance-amount").textContent = "Pending approval";
     }
-  </style>
-</head>
-<body>
 
-  <div id="login-screen" class="login-wrap">
-    <div class="login-card">
-      <div class="brand">VANTIQ <span>BANK</span></div>
-      <h1>Customer Login</h1>
-      <p class="muted">Sign in to access your VANTIQ customer dashboard.</p>
+    if ($("account-number")) {
+      $("account-number").textContent = "Pending approval";
+    }
 
-      <form id="login-form">
-        <div class="field">
-          <label for="login-email">Email address</label>
-          <input id="login-email" type="email" autocomplete="email" required>
-        </div>
-        <div class="field">
-          <label for="login-password">Password</label>
-          <input id="login-password" type="password" autocomplete="current-password" required>
-        </div>
-        <div class="forgot-password-wrap">
-          <button type="button" id="forgot-password-btn" class="forgot-password-btn">Forgot password?</button>
-        </div>
-        <button class="primary-btn full" type="submit">Sign in</button>
-        <p id="login-message" class="message" role="alert"></p>
-      </form>
-    </div>
-  </div>
+    if ($("balance-updated")) {
+      $("balance-updated").textContent =
+        "Your account details will appear after approval.";
+    }
 
-  <div id="dashboard" class="hidden">
-    <header class="topbar">
-      <div class="topbar-left">
-        <button type="button" class="top-btn" id="back-button">← Back</button>
-        <div class="brand">VANTIQ <span>BANK</span></div>
-      </div>
-      <div class="topbar-right">
-        <button type="button" class="top-btn menu-toggle" id="menu-toggle" aria-label="Open navigation menu" aria-expanded="false">☰</button>
-      </div>
-      <nav id="menu-panel" class="menu-panel hidden" aria-label="Dashboard navigation">
-        <button type="button" data-section="home">⌂ Home</button>
-        <button type="button" data-section="profile">♙ My Profile</button>
-        <button type="button" data-section="deposit">＋ Deposit</button>
-        <button type="button" data-section="withdrawal">↓ Withdrawal</button>
-        <button type="button" data-section="local-transfer">↗ Local Bank Transfer</button>
-        <button type="button" data-section="international-transfer">⇄ International Transfer</button>
-        <button type="button" data-section="history">▤ Transaction History</button>
-        <button type="button" data-section="requests">◷ My Requests</button>
-        <button type="button" data-section="support">✉ Support</button>
-        <button type="button" class="menu-logout" id="menu-logout">↪ Logout</button>
-      </nav>
-    </header>
+    if ($("profile-currency")) {
+      $("profile-currency").textContent = "Pending approval";
+    }
 
-    <main class="page">
-      <section id="home-section" class="dashboard-section">
-        <div class="welcome">
-          <div>
-            <h1 id="greeting-message">Welcome back!</h1>
-            <p>Welcome to your VANTIQ customer dashboard.</p>
-          </div>
-          <div class="date-time">
-            <div id="live-date">Today's date</div>
-            <div id="live-clock">Local time</div>
-          </div>
-        </div>
+    return;
+  }
 
-        <div class="balance-card">
-          <div class="balance-content">
-            <div class="card-top">
-              <div class="card-label">VANTIQ Account Balance</div>
-              <div class="card-chip" aria-hidden="true"></div>
-            </div>
-            <div id="balance-amount" class="balance-amount">Loading balance...</div>
-            <div style="margin-top: 12px; color: #d5e4fa; font-size: 13px;">Account Number</div>
-            <div id="account-number" style="color: white; font-size: 20px; font-weight: 700; letter-spacing: 2px; margin-top: 5px;">Loading account number...</div>
-            <div class="card-bottom">
-              <div>
-                <div class="card-number">•••• &nbsp; •••• &nbsp; •••• &nbsp; VANTIQ</div>
-                <div id="balance-updated" class="card-updated">Account balance</div>
-              </div>
-              <button type="button" class="refresh-btn" id="refresh-balance">↻ Refresh</button>
-            </div>
-          </div>
-        </div>
+  const { data, error } = await db
+    .from("customer_accounts")
+    .select("balance, currency, account_number, updated_at")
+    .eq("user_id", currentUser.id)
+    .maybeSingle();
 
-        <div class="quick-actions">
-          <button type="button" data-go="deposit"><span class="quick-icon">＋</span>Deposit</button>
-          <button type="button" data-go="withdrawal"><span class="quick-icon">↓</span>Withdraw</button>
-          <button type="button" data-go="local-transfer"><span class="quick-icon">↗</span>Local Transfer</button>
-          <button type="button" data-go="international-transfer"><span class="quick-icon">⇄</span>International</button>
-        </div>
+  if (error) throw error;
 
-        <section class="section">
-          <h2>Transaction History</h2>
-          <p class="section-intro">Your latest account transactions and bank transfer activity.</p>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr><th>Date</th><th>Type</th><th>Description</th><th>Amount</th></tr>
-              </thead>
-              <tbody id="transaction-list">
-                <tr><td colspan="4">Loading transactions...</td></tr>
-              </tbody>
-            </table>
-          </div>
-          <div class="section-actions">
-            <button type="button" class="secondary-btn" data-go="history">View Full Transaction History</button>
-          </div>
-        </section>
-      </section>
+  customerAccount = data;
 
-      <section id="profile-section" class="section dashboard-section hidden">
-        <h2>My Profile</h2>
-        <p class="section-intro">Your customer account details.</p>
-        <div class="profile-grid">
-          <div class="profile-item"><small>Full name</small><strong id="profile-name">—</strong></div>
-          <div class="profile-item"><small>Email address</small><strong id="profile-email">—</strong></div>
-          <div class="profile-item"><small>Account status</small><strong id="profile-status">—</strong></div>
-          <div class="profile-item"><small>Account currency</small><strong id="profile-currency">—</strong></div>
-        </div>
-      </section>
+  if (!data) {
+    $("balance-amount").textContent = "Account not set up";
+    $("account-number").textContent = "Not available";
+    $("balance-updated").textContent =
+      "Please contact customer support.";
+    $("profile-currency").textContent = "—";
+    return;
+  }
 
-      <section id="deposit-section" class="section dashboard-section hidden">
-        <h2>Deposit Request</h2>
-        <p class="section-intro">Submit a deposit request for review. Your balance is updated only after the deposit is verified.</p>
-        <form id="deposit-form">
-          <div class="form-grid">
-            <div class="field">
-              <label for="deposit-amount">Amount</label>
-              <input id="deposit-amount" type="number" min="0.00000001" step="any" required>
-            </div>
-            <div class="field">
-              <label for="deposit-currency">Currency</label>
-              <select id="deposit-currency" required>
-                <option value="USDT">USDT</option>
-                <option value="AUD">AUD</option>
-                <option value="USD">USD</option>
-              </select>
-            </div>
-            <div class="field wide">
-              <label for="deposit-reference">Payment reference / transaction ID</label>
-              <input id="deposit-reference" type="text" maxlength="180" required>
-            </div>
-          </div>
-          <button class="primary-btn" type="submit">Submit Deposit Request</button>
-          <p id="deposit-message" class="message" role="status"></p>
-        </form>
-      </section>
+  const currency = accountCurrency();
 
-      <section id="withdrawal-section" class="section dashboard-section hidden">
-        <h2>Bank Withdrawal</h2>
-        <p class="section-intro">
-          Choose the type of bank account receiving your withdrawal and enter
-          the correct bank details. Your request reserves the funds; payment
-          is not sent automatically.
-        </p>
-        <form id="withdrawal-form">
-          <div class="field">
-            <label for="withdrawal-type">Withdrawal destination</label>
-            <select id="withdrawal-type" required>
-              <option value="">Choose withdrawal type</option>
-              <option value="local">Local Bank</option>
-              <option value="international">International Bank</option>
-            </select>
-          </div>
+  $("balance-amount").textContent =
+    formatAmount(data.balance, currency);
 
-          <div id="withdrawal-local-fields" class="hidden">
-            <h3>Local Bank Details</h3>
-            <div class="form-grid">
-              <div class="field"><label for="withdrawal-local-country">Country</label><input id="withdrawal-local-country" type="text" maxlength="100" placeholder="Enter country"></div>
-              <div class="field"><label for="withdrawal-local-bank">Bank name</label><input id="withdrawal-local-bank" type="text" maxlength="150" placeholder="Enter any bank name"></div>
-              <div class="field"><label for="withdrawal-local-holder">Account holder's full name</label><input id="withdrawal-local-holder" type="text" maxlength="150" placeholder="Full name"></div>
-              <div class="field"><label for="withdrawal-local-account">Account number</label><input id="withdrawal-local-account" type="text" maxlength="60" placeholder="Account number"></div>
-              <div class="field wide"><label for="withdrawal-local-code">Local bank code</label><input id="withdrawal-local-code" type="text" maxlength="40" placeholder="BSB, routing number, sort code, etc."></div>
-            </div>
-          </div>
+  $("balance-updated").textContent =
+    `Last updated: ${data.updated_at ? formatDate(data.updated_at) : "Not available"}`;
 
-          <div id="withdrawal-international-fields" class="hidden">
-            <h3>International Bank Details</h3>
-            <div class="form-grid">
-              <div class="field"><label for="withdrawal-int-country">Destination country</label><input id="withdrawal-int-country" type="text" maxlength="100" placeholder="Enter destination country"></div>
-              <div class="field"><label for="withdrawal-int-bank">Bank name</label><input id="withdrawal-int-bank" type="text" maxlength="150" placeholder="Enter any bank name"></div>
-              <div class="field"><label for="withdrawal-int-holder">Account holder's full name</label><input id="withdrawal-int-holder" type="text" maxlength="150" placeholder="Full name"></div>
-              <div class="field"><label for="withdrawal-int-account">Account number</label><input id="withdrawal-int-account" type="text" maxlength="60" placeholder="Account number (if applicable)"></div>
-              <div class="field"><label for="withdrawal-int-iban">IBAN</label><input id="withdrawal-int-iban" type="text" maxlength="60" placeholder="IBAN (if applicable)"></div>
-              <div class="field"><label for="withdrawal-int-swift">SWIFT / BIC code</label><input id="withdrawal-int-swift" type="text" maxlength="20" placeholder="SWIFT / BIC code"></div>
-              <div class="field wide"><label for="withdrawal-int-address">Bank address (optional)</label><textarea id="withdrawal-int-address" rows="2" maxlength="300" placeholder="Enter bank address if required"></textarea></div>
-            </div>
-          </div>
+  $("profile-currency").textContent = currency;
 
-          <div class="form-grid">
-            <div class="field">
-              <label for="withdrawal-amount">Withdrawal amount</label>
-              <input id="withdrawal-amount" type="number" min="0.00000001" step="any" required>
-            </div>
-            <div class="field">
-              <label for="withdrawal-currency">Currency</label>
-              <select id="withdrawal-currency" required>
-                <option value="AUD">AUD</option>
-                <option value="USDT">USDT</option>
-              </select>
-            </div>
-          </div>
-          <button class="primary-btn" type="submit">Submit Withdrawal Request</button>
-          <p id="withdrawal-message" class="message" role="status"></p>
-        </form>
-      </section>
+  $("account-number").textContent =
+    data.account_number || "Not available";
 
-      <section id="local-transfer-section" class="section dashboard-section hidden">
-        <h2>Local Bank Transfer</h2>
-        <p class="section-intro">For transfers to banks in Australia only.</p>
-        <form id="local-transfer-form">
-          <div class="form-grid">
-            <div class="field"><label for="local-recipient-name">Recipient full name</label><input id="local-recipient-name" type="text" maxlength="150" required></div>
-            <div class="field"><label for="local-bank-name">Australian bank name</label><input id="local-bank-name" type="text" maxlength="150" required></div>
-            <div class="field"><label for="local-account-number">Account number</label><input id="local-account-number" type="text" maxlength="50" required></div>
-            <div class="field"><label for="local-bsb">BSB number</label><input id="local-bsb" type="text" maxlength="20" required></div>
-            <div class="field"><label for="local-amount">Amount</label><input id="local-amount" type="number" min="0.00000001" step="any" required></div>
-            <div class="field">
-              <label for="local-currency">Currency</label>
-              <select id="local-currency" required><option value="AUD">AUD</option><option value="USDT">USDT</option></select>
-            </div>
-            <div class="field wide"><label for="local-description">Payment description</label><textarea id="local-description" rows="2" maxlength="500"></textarea></div>
-          </div>
-          <button class="primary-btn" type="submit">Submit Local Transfer Request</button>
-          <p id="local-transfer-message" class="message" role="status"></p>
-        </form>
-      </section>
+  syncCurrencySelectors();
+}
 
-      <section id="international-transfer-section" class="section dashboard-section hidden">
-        <h2>International Bank Transfer</h2>
-        <p class="section-intro">For transfers to banks outside Australia.</p>
-        <form id="international-transfer-form">
-          <div class="form-grid">
-            <div class="field"><label for="international-recipient-name">Recipient full name</label><input id="international-recipient-name" type="text" maxlength="150" required></div>
-            <div class="field"><label for="international-recipient-country">Recipient country</label><input id="international-recipient-country" type="text" maxlength="100" required></div>
-            <div class="field"><label for="international-bank-name">Bank name</label><input id="international-bank-name" type="text" maxlength="150" required></div>
-            <div class="field"><label for="international-bank-country">Bank country</label><input id="international-bank-country" type="text" maxlength="100" required></div>
-            <div class="field"><label for="international-account-number">Account number</label><input id="international-account-number" type="text" maxlength="60"></div>
-            <div class="field"><label for="international-iban">IBAN (if applicable)</label><input id="international-iban" type="text" maxlength="60"></div>
-            <div class="field"><label for="international-swift">SWIFT / BIC code</label><input id="international-swift" type="text" maxlength="20" required></div>
-            <div class="field"><label for="international-amount">Amount</label><input id="international-amount" type="number" min="0.00000001" step="any" required></div>
-            <div class="field">
-              <label for="international-currency">Currency</label>
-              <select id="international-currency" required>
-                <option value="USDT">USDT</option><option value="USD">USD</option><option value="AUD">AUD</option>
-              </select>
-            </div>
-            <div class="field wide"><label for="international-description">Payment description</label><textarea id="international-description" rows="2" maxlength="500"></textarea></div>
-          </div>
-          <button class="primary-btn" type="submit">Submit International Transfer Request</button>
-          <p id="international-transfer-message" class="message" role="status"></p>
-        </form>
-      </section>
+// TRANSACTION HISTORY
 
-      <section id="history-section" class="section dashboard-section hidden">
-        <h2>Full Transaction History</h2>
-        <p class="section-intro">Your complete recorded account transactions.</p>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Amount</th></tr></thead>
-            <tbody id="full-transaction-list"><tr><td colspan="4">Loading transactions...</td></tr></tbody>
-          </table>
-        </div>
-      </section>
+async function loadTransactions() {
+  const body = $("transaction-list");
+  if (!body || !currentUser) return;
 
-      <section id="requests-section" class="section dashboard-section hidden">
-        <h2>My Requests</h2>
-        <p class="section-intro">Check the status of your submitted requests.</p>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Date</th><th>Request type</th><th>Amount</th><th>Status</th></tr></thead>
-            <tbody id="request-list"><tr><td colspan="4">Loading requests...</td></tr></tbody>
-          </table>
-        </div>
-      </section>
+  if (!isApprovedCustomer()) {
+    body.innerHTML =
+      `<tr><td colspan="4">Transactions will be available after your account is approved.</td></tr>`;
+    if ($("full-transaction-list")) {
+      $("full-transaction-list").innerHTML =
+        `<tr><td colspan="4">Transactions will be available after approval.</td></tr>`;
+    }
+    return;
+  }
 
-      <section id="support-section" class="section dashboard-section hidden">
-        <h2>Customer Support</h2>
-        <p class="section-intro">Send a message to the VANTIQ support team.</p>
-        <form id="support-form">
-          <div class="field">
-            <label for="support-message">Your message</label>
-            <textarea id="support-message" rows="5" maxlength="2000" required></textarea>
-          </div>
-          <button class="primary-btn" type="submit">Send Message</button>
-          <p id="support-feedback" class="message" role="status"></p>
-        </form>
-      </section>
-    </main>
-  </div>
+  try {
+    const [transactionResult, transferResult] = await Promise.all([
+      db.from("account_transactions")
+        .select("transaction_type, amount, currency, description, reference, created_at")
+        .eq("user_id", currentUser.id)
+        .order("created_at", { ascending: false })
+        .limit(50),
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="customer.js?v=20261216-1"></script>
+      db.from("transfer_requests")
+        .select("id, amount, currency, status, created_at")
+        .eq("sender_id", currentUser.id)
+        .order("created_at", { ascending: false })
+        .limit(50)
+    ]);
 
-  <script>
-    document.addEventListener("DOMContentLoaded", function () {
-      const typeSelect = document.getElementById("withdrawal-type");
-      const localFields = document.getElementById("withdrawal-local-fields");
-      const internationalFields = document.getElementById("withdrawal-international-fields");
+    if (transactionResult.error) throw transactionResult.error;
+    if (transferResult.error) throw transferResult.error;
 
-      if (!typeSelect || !localFields || !internationalFields) return;
+    const transactionRows = (transactionResult.data || []).map((item) => {
+      let description = item.description || item.reference || "Account transaction";
+      if (description === "Withdrawal reserved") description = "Pending";
 
-      const localInputs = localFields.querySelectorAll("input");
-      const internationalInputs = internationalFields.querySelectorAll("input");
+      return {
+        date: item.created_at,
+        type: item.transaction_type || "Transaction",
+        description,
+        amount: item.amount,
+        currency: item.currency
+      };
+    });
 
-      function updateWithdrawalFields() {
-        const type = typeSelect.value;
+    const transferRows = (transferResult.data || []).map((item) => {
+      const status = String(item.status || "pending").toLowerCase();
+      let displayStatus = status.charAt(0).toUpperCase() + status.slice(1);
+      if (status === "approved") displayStatus = "Completed";
 
-        localFields.classList.toggle("hidden", type !== "local");
-        internationalFields.classList.toggle("hidden", type !== "international");
+      return {
+        date: item.created_at,
+        type: "Bank transfer",
+        description: displayStatus,
+        amount: item.amount,
+        currency: item.currency
+      };
+    });
 
-        localInputs.forEach(input => {
-          input.required = type === "local";
-        });
+    const allRows = [...transactionRows, ...transferRows]
+      .sort((a, b) => new Date(b.date) - new Date(a.date))
+      .slice(0, 50);
 
-        internationalInputs.forEach(input => {
-          input.required = type === "international" &&
-            ["withdrawal-int-country", "withdrawal-int-bank",
-             "withdrawal-int-holder", "withdrawal-int-swift"].includes(input.id);
-        });
+    const html = allRows.length
+      ? allRows.map((item) => `
+          <tr>
+            <td>${escapeHtml(formatDate(item.date))}</td>
+            <td>${escapeHtml(item.type)}</td>
+            <td>${escapeHtml(item.description)}</td>
+            <td>${escapeHtml(formatAmount(item.amount, item.currency))}</td>
+          </tr>
+        `).join("")
+      : `<tr><td colspan="4">No transactions yet.</td></tr>`;
 
-        document.getElementById("withdrawal-int-account").required = false;
-        document.getElementById("withdrawal-int-iban").required = false;
+    body.innerHTML = html;
+
+    if ($("full-transaction-list")) {
+      $("full-transaction-list").innerHTML = html;
+    }
+  } catch (error) {
+    console.error("Transaction history error:", error);
+    body.innerHTML =
+      `<tr><td colspan="4">Could not load transaction history.</td></tr>`;
+  }
+}
+
+// CUSTOMER REQUESTS
+
+async function loadRequests() {
+  const body = $("request-list");
+  if (!body || !currentUser) return;
+
+  if (!isApprovedCustomer()) {
+    body.innerHTML =
+      `<tr><td colspan="4">Requests will be available after your account is approved.</td></tr>`;
+    return;
+  }
+
+  const tables = [
+    { table: "deposit_requests", label: "Deposit" },
+    { table: "withdrawal_requests", label: "Withdrawal" },
+    { table: "transfer_requests", label: "Bank transfer", userColumn: "sender_id" }
+  ];
+
+  const results = await Promise.all(
+    tables.map(async (item) => {
+      const userColumn = item.userColumn || "user_id";
+
+      const { data, error } = await db
+        .from(item.table)
+        .select("id, amount, currency, status, created_at")
+        .eq(userColumn, currentUser.id)
+        .order("created_at", { ascending: false })
+        .limit(50);
+
+      if (error) {
+        console.error(`Could not load ${item.table}:`, error);
+        return [];
       }
 
-      typeSelect.addEventListener("change", updateWithdrawalFields);
-      updateWithdrawalFields();
+      return (data || []).map((request) => ({
+        ...request,
+        requestType: item.label
+      }));
+    })
+  );
+
+  const allRequests = results.flat().sort((a, b) =>
+    new Date(b.created_at) - new Date(a.created_at)
+  );
+
+  if (!allRequests.length) {
+    body.innerHTML =
+      `<tr><td colspan="4">You have not submitted any requests yet.</td></tr>`;
+    return;
+  }
+
+  body.innerHTML = allRequests.map((request) => {
+    let status = String(request.status || "Pending").toLowerCase();
+    if (status === "approved") status = "completed";
+
+    const statusClass =
+      ["completed", "rejected"].includes(status) ? status : "";
+
+    const displayStatus =
+      status.charAt(0).toUpperCase() + status.slice(1);
+
+    return `
+      <tr>
+        <td>${escapeHtml(formatDate(request.created_at))}</td>
+        <td>${escapeHtml(request.requestType)}</td>
+        <td>${escapeHtml(formatAmount(request.amount, request.currency))}</td>
+        <td><span class="status ${statusClass}">${escapeHtml(displayStatus)}</span></td>
+      </tr>
+    `;
+  }).join("");
+}
+
+// REFRESH DASHBOARD
+
+async function refreshDashboard() {
+  if (!currentUser) return;
+
+  const button = $("refresh-balance");
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Refreshing...";
+  }
+
+  try {
+    await loadProfile();
+    await loadAccount();
+
+    await Promise.all([
+      loadTransactions(),
+      loadRequests()
+    ]);
+  } catch (error) {
+    console.error(error);
+    if ($("balance-updated")) {
+      $("balance-updated").textContent =
+        "Could not refresh account details.";
+    }
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = "↻ Refresh";
+    }
+  }
+}
+
+function requireApproval(messageId) {
+  if (isApprovedCustomer()) return true;
+
+  showMessage(
+    messageId,
+    "Your application is awaiting approval. These services will become available after approval.",
+    true
+  );
+
+  return false;
+}
+
+// DEPOSIT REQUEST
+
+async function submitDeposit(event) {
+  event.preventDefault();
+
+  if (!requireApproval("deposit-message")) return;
+
+  const amount = Number($("deposit-amount").value);
+  const currency = accountCurrency();
+  const reference = $("deposit-reference").value.trim();
+
+  if (!Number.isFinite(amount) || amount <= 0 || !reference) {
+    showMessage("deposit-message", "Enter a valid amount and payment reference.", true);
+    return;
+  }
+
+  const button = event.submitter;
+  if (button) button.disabled = true;
+
+  try {
+    const { error } = await db.from("deposit_requests").insert({
+      user_id: currentUser.id,
+      amount,
+      currency,
+      reference,
+      status: "Pending"
     });
-  </script>
 
-  <!-- VANTIQ PASSWORD RECOVERY -->
-  <script>
-    document.addEventListener("DOMContentLoaded", function () {
-      const forgotButton = document.getElementById("forgot-password-btn");
-      const emailInput = document.getElementById("login-email");
-      const message = document.getElementById("login-message");
+    if (error) throw error;
 
-      if (!forgotButton || !emailInput || !message) return;
+    $("deposit-form").reset();
+    syncCurrencySelectors();
 
-      const supabaseUrl = "https://xxwwhzsrmzdtigzsdfma.supabase.co";
-      const supabaseKey = "sb_publishable_zj-NseBYEWurmx-MEA4lzQ_GRyhDnF8";
+    showMessage(
+      "deposit-message",
+      "Your deposit request has been submitted. It will be credited only after verification."
+    );
 
-      const recoveryClient = window.supabase.createClient(
-        supabaseUrl,
-        supabaseKey,
-        {
-          auth: {
-            persistSession: false,
-            autoRefreshToken: false,
-            detectSessionInUrl: false
-          }
-        }
-      );
+    await loadRequests();
+  } catch (error) {
+    console.error(error);
+    showMessage("deposit-message", error.message || "Could not submit your deposit request.", true);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
 
-      forgotButton.addEventListener("click", async function () {
-        const email = emailInput.value.trim();
+// WITHDRAWAL TYPE SELECTOR
 
-        message.style.color = "#c23b47";
-        message.textContent = "";
+function setupWithdrawalType() {
+  const typeSelect = $("withdrawal-type");
+  const localFields = $("withdrawal-local-fields");
+  const internationalFields = $("withdrawal-international-fields");
 
-        if (!email) {
-          message.textContent = "Please enter your email address first.";
-          emailInput.focus();
-          return;
-        }
+  if (!typeSelect || !localFields || !internationalFields) return;
 
-        if (!emailInput.checkValidity()) {
-          message.textContent = "Please enter a valid email address.";
-          emailInput.focus();
-          return;
-        }
+  const localInputs = localFields.querySelectorAll("input");
+  const internationalInputs = internationalFields.querySelectorAll("input");
 
-        forgotButton.disabled = true;
-        forgotButton.textContent = "Sending recovery email...";
+  function updateWithdrawalFields() {
+    const type = typeSelect.value;
+    const isLocal = type === "local";
+    const isInternational = type === "international";
 
-        try {
-          const { error } = await recoveryClient.auth.resetPasswordForEmail(
-            email,
-            {
-              redirectTo: "https://cxk4rm9yk5-netizen.github.io/vantiq-bank/reset-password.html"
-            }
-          );
+    localFields.classList.toggle("hidden", !isLocal);
+    internationalFields.classList.toggle("hidden", !isInternational);
 
-          if (error) throw error;
-
-          message.style.color = "#16865b";
-          message.textContent =
-            "If an account exists for this email, a password recovery link will be sent. Check your inbox and spam folder.";
-        } catch (error) {
-          message.style.color = "#c23b47";
-          message.textContent =
-            error.message || "Unable to send the recovery email. Please try again.";
-        } finally {
-          forgotButton.disabled = false;
-          forgotButton.textContent = "Forgot password?";
-        }
-      });
+    localInputs.forEach((input) => {
+      input.required = isLocal && input.id !== "withdrawal-local-code";
     });
-  </script>
 
-</body>
-</html>
+    internationalInputs.forEach((input) => {
+      input.required = isInternational && [
+        "withdrawal-int-country",
+        "withdrawal-int-bank",
+        "withdrawal-int-holder",
+        "withdrawal-int-swift"
+      ].includes(input.id);
+    });
+
+    if ($("withdrawal-int-account")) $("withdrawal-int-account").required = false;
+    if ($("withdrawal-int-iban")) $("withdrawal-int-iban").required = false;
+  }
+
+  typeSelect.addEventListener("change", updateWithdrawalFields);
+  updateWithdrawalFields();
+}
+
+// WITHDRAWAL SUBMISSION
+
+async function submitWithdrawal(event) {
+  event.preventDefault();
+
+  if (!requireApproval("withdrawal-message")) return;
+
+  const amount = Number($("withdrawal-amount").value);
+  const currency = accountCurrency();
+  const withdrawalType = $("withdrawal-type").value;
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    showMessage("withdrawal-message", "Enter a valid withdrawal amount.", true);
+    return;
+  }
+
+  if (!["local", "international"].includes(withdrawalType)) {
+    showMessage("withdrawal-message", "Please choose Local Bank or International Bank.", true);
+    return;
+  }
+
+  let bankDetails = [];
+
+  if (withdrawalType === "local") {
+    const country = $("withdrawal-local-country").value.trim();
+    const bank = $("withdrawal-local-bank").value.trim();
+    const holder = $("withdrawal-local-holder").value.trim();
+    const account = $("withdrawal-local-account").value.trim();
+    const localCode = $("withdrawal-local-code").value.trim();
+
+    if (!country || !bank || !holder || !account) {
+      showMessage("withdrawal-message", "Please complete the required local bank details.", true);
+      return;
+    }
+
+    bankDetails = [
+      "WITHDRAWAL TYPE: LOCAL BANK",
+      `Country: ${country}`,
+      `Bank name: ${bank}`,
+      `Account holder: ${holder}`,
+      `Account number: ${account}`,
+      `Local bank code: ${localCode || "Not provided"}`
+    ];
+  }
+
+  if (withdrawalType === "international") {
+    const country = $("withdrawal-int-country").value.trim();
+    const bank = $("withdrawal-int-bank").value.trim();
+    const holder = $("withdrawal-int-holder").value.trim();
+    const account = $("withdrawal-int-account").value.trim();
+    const iban = $("withdrawal-int-iban").value.trim();
+    const swift = $("withdrawal-int-swift").value.trim();
+    const address = $("withdrawal-int-address").value.trim();
+
+    if (!country || !bank || !holder || !swift) {
+      showMessage("withdrawal-message", "Please complete the required international bank details.", true);
+      return;
+    }
+
+    if (!account && !iban) {
+      showMessage("withdrawal-message", "Enter an account number or IBAN.", true);
+      return;
+    }
+
+    bankDetails = [
+      "WITHDRAWAL TYPE: INTERNATIONAL BANK",
+      `Destination country: ${country}`,
+      `Bank name: ${bank}`,
+      `Account holder: ${holder}`,
+      `Account number: ${account || "Not provided"}`,
+      `IBAN: ${iban || "Not provided"}`,
+      `SWIFT/BIC: ${swift}`,
+      `Bank address: ${address || "Not provided"}`
+    ];
+  }
+
+  const details = bankDetails.join(" | ");
+  const button = event.submitter;
+
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Submitting...";
+  }
+
+  try {
+    const { data, error } = await db.rpc("customer_submit_withdrawal", {
+      p_amount: amount,
+      p_currency: currency,
+      p_reference: details
+    });
+
+    if (error) throw error;
+    if (!data) throw new Error("The withdrawal request was not confirmed. Please refresh and try again.");
+
+    $("withdrawal-form").reset();
+    $("withdrawal-type").dispatchEvent(new Event("change"));
+    syncCurrencySelectors();
+
+    showMessage("withdrawal-message", "Your withdrawal request has been submitted");
+    await refreshDashboard();
+  } catch (error) {
+    console.error("Withdrawal submission:", error);
+    showMessage("withdrawal-message", error.message || "Could not submit your withdrawal request.", true);
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Submit Withdrawal Request";
+    }
+  }
+}
+
+// LOCAL AND INTERNATIONAL TRANSFERS
+
+async function submitTransfer(event, transferType) {
+  event.preventDefault();
+
+  const prefix = transferType === "local" ? "local" : "international";
+
+  if (!requireApproval(`${prefix}-transfer-message`)) return;
+
+  const isLocal = transferType === "local";
+  const amount = Number($(`${prefix}-amount`).value);
+  const currency = accountCurrency();
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    showMessage(`${prefix}-transfer-message`, "Enter a valid transfer amount.", true);
+    return;
+  }
+
+  let recipientName = "";
+  let recipientCountry = "";
+  let bankName = "";
+  let bankCountry = "";
+  let accountNumber = "";
+  let iban = "";
+  let swiftBic = "";
+  let paymentDescription = "";
+  let recipientReference = "";
+
+  if (isLocal) {
+    recipientName = $("local-recipient-name").value.trim();
+    bankName = $("local-bank-name").value.trim();
+    accountNumber = $("local-account-number").value.trim();
+    const bsb = $("local-bsb").value.trim();
+    paymentDescription = $("local-description").value.trim();
+
+    if (!recipientName || !bankName || !accountNumber || !bsb) {
+      showMessage("local-transfer-message", "Please complete all required local bank details.", true);
+      return;
+    }
+
+    recipientCountry = "Australia";
+    bankCountry = "Australia";
+    recipientReference = `BSB: ${bsb}`;
+  } else {
+    recipientName = $("international-recipient-name").value.trim();
+    recipientCountry = $("international-recipient-country").value.trim();
+    bankName = $("international-bank-name").value.trim();
+    bankCountry = $("international-bank-country").value.trim();
+    accountNumber = $("international-account-number").value.trim();
+    iban = $("international-iban").value.trim();
+    swiftBic = $("international-swift").value.trim();
+    paymentDescription = $("international-description").value.trim();
+
+    if (!recipientName || !recipientCountry || !bankName || !bankCountry ||
+        !swiftBic || (!accountNumber && !iban)) {
+      showMessage("international-transfer-message", "Complete the required details, including an account number or IBAN.", true);
+      return;
+    }
+  }
+
+  const button = event.submitter;
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Submitting...";
+  }
+
+  try {
+    const { data: authData, error: authError } = await db.auth.getUser();
+    if (authError) throw authError;
+
+    if (!authData?.user || authData.user.id !== currentUser?.id) {
+      throw new Error("Your session has changed. Please sign in again.");
+    }
+
+    const { data: transferId, error } = await db.rpc("customer_submit_transfer", {
+      p_recipient_reference: recipientReference,
+      p_amount: amount,
+      p_currency: currency,
+      p_recipient_name: recipientName,
+      p_recipient_country: recipientCountry,
+      p_bank_name: bankName,
+      p_bank_country: bankCountry,
+      p_account_number: accountNumber,
+      p_iban: iban,
+      p_swift_bic: swiftBic,
+      p_payment_description: paymentDescription
+    });
+
+    if (error) throw error;
+    if (!transferId) throw new Error("The transfer was not confirmed. Please refresh and check your account.");
+
+    $(isLocal ? "local-transfer-form" : "international-transfer-form").reset();
+    syncCurrencySelectors();
+
+    showMessage(`${prefix}-transfer-message`, "Your transfer request has been submitted.");
+
+    await Promise.all([
+      loadAccount(),
+      loadRequests(),
+      loadTransactions()
+    ]);
+  } catch (error) {
+    console.error("TRANSFER SUBMISSION FAILED:", error);
+    showMessage(`${prefix}-transfer-message`, error.message || "Could not submit your transfer request.", true);
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Submit Transfer Request";
+    }
+  }
+}
+
+// CUSTOMER SUPPORT
+
+async function submitSupport(event) {
+  event.preventDefault();
+
+  const message = $("support-message").value.trim();
+
+  if (!message) {
+    showMessage("support-feedback", "Please enter a message.", true);
+    return;
+  }
+
+  const button = event.submitter;
+  if (button) button.disabled = true;
+
+  try {
+    const { error } = await db.from("support_messages").insert({
+      user_id: currentUser.id,
+      message,
+      status: "Pending"
+    });
+
+    if (error) throw error;
+
+    $("support-form").reset();
+    showMessage("support-feedback", "Your message has been sent to support.");
+  } catch (error) {
+    console.error(error);
+    showMessage("support-feedback", error.message || "Could not send your message.", true);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+// CUSTOMER PORTAL
+
+async function startPortal(session) {
+  if (!session?.user) {
+    showLogin();
+    return;
+  }
+
+  const user = session.user;
+
+  if (activePortalUserId === user.id && portalLoadPromise) {
+    return portalLoadPromise;
+  }
+
+  if (activePortalUserId === user.id && currentUser?.id === user.id) {
+    showDashboard();
+    return;
+  }
+
+  currentUser = user;
+  activePortalUserId = user.id;
+
+  portalLoadPromise = (async () => {
+    try {
+      await loadProfile();
+      await loadAccount();
+
+      showDashboard();
+      navigateTo("home");
+
+      await Promise.all([
+        loadTransactions(),
+        loadRequests()
+      ]);
+    } catch (error) {
+      console.error("Could not start customer portal:", error);
+
+      activePortalUserId = null;
+      currentUser = null;
+
+      showMessage("login-message", error.message || "Could not load your account.", true);
+      showLogin();
+      throw error;
+    } finally {
+      portalLoadPromise = null;
+    }
+  })();
+
+  return portalLoadPromise;
+}
+
+// LOGIN
+
+async function handleLogin(event) {
+  event.preventDefault();
+
+  const email = $("login-email").value.trim();
+  const password = $("login-password").value;
+  const button = event.submitter;
+
+  if (!email || !password) {
+    showMessage("login-message", "Enter your email address and password.", true);
+    return;
+  }
+
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Signing in...";
+  }
+
+  showMessage("login-message", "");
+
+  try {
+    const { data, error } = await db.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+
+    if (!data?.session || !data?.user) {
+      throw new Error("Sign-in did not return a session. Please try again.");
+    }
+
+    await startPortal(data.session);
+  } catch (error) {
+    console.error("LOGIN ERROR:", error);
+    showMessage("login-message", error.message || "Login failed. Check your email and password.", true);
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Sign in";
+    }
+  }
+}
+
+// LOGOUT
+
+async function logout() {
+  const { error } = await db.auth.signOut();
+
+  if (error) {
+    alert(error.message);
+    return;
+  }
+
+  currentUser = null;
+  customerProfile = null;
+  customerAccount = null;
+  activePortalUserId = null;
+  portalLoadPromise = null;
+
+  showLogin();
+  $("login-form")?.reset();
+}
+
+// NAVIGATION
+
+function setupNavigation() {
+  $("menu-toggle")?.addEventListener("click", () => {
+    const panel = $("menu-panel");
+    if (!panel) return;
+
+    panel.classList.toggle("hidden");
+
+    $("menu-toggle").setAttribute(
+      "aria-expanded",
+      String(!panel.classList.contains("hidden"))
+    );
+  });
+
+  document.querySelectorAll("[data-section]").forEach((button) => {
+    button.addEventListener("click", () => navigateTo(button.dataset.section));
+  });
+
+  document.querySelectorAll("[data-go]").forEach((button) => {
+    button.addEventListener("click", () => navigateTo(button.dataset.go));
+  });
+
+  $("menu-logout")?.addEventListener("click", logout);
+
+  $("back-button")?.addEventListener("click", () => {
+    const visible = document.querySelector(".dashboard-section:not(.hidden)");
+
+    if (visible && visible.id !== "home-section") {
+      navigateTo("home");
+    } else if (window.history.length > 1) {
+      window.history.back();
+    } else {
+      navigateTo("home");
+    }
+  });
+
+  document.addEventListener("click", (event) => {
+    const panel = $("menu-panel");
+    const toggle = $("menu-toggle");
+
+    if (panel && toggle && !panel.classList.contains("hidden") &&
+        !panel.contains(event.target) && !toggle.contains(event.target)) {
+      panel.classList.add("hidden");
+      toggle.setAttribute("aria-expanded", "false");
+    }
+  });
+}
+
+// FORM EVENT LISTENERS
+
+function setupForms() {
+  $("login-form")?.addEventListener("submit", handleLogin);
+  $("deposit-form")?.addEventListener("submit", submitDeposit);
+  $("withdrawal-form")?.addEventListener("submit", submitWithdrawal);
+
+  $("local-transfer-form")?.addEventListener(
+    "submit",
+    (event) => submitTransfer(event, "local")
+  );
+
+  $("international-transfer-form")?.addEventListener(
+    "submit",
+    (event) => submitTransfer(event, "international")
+  );
+
+  $("support-form")?.addEventListener("submit", submitSupport);
+  $("refresh-balance")?.addEventListener("click", refreshDashboard);
+
+  setupWithdrawalType();
+}
+
+// AUTHENTICATION STATE
+
+function setupAuthListener() {
+  if (authSubscription) return;
+
+  const { data } = db.auth.onAuthStateChange((event, session) => {
+    window.setTimeout(() => {
+      if (event === "SIGNED_OUT") {
+        currentUser = null;
+        customerProfile = null;
+        customerAccount = null;
+        activePortalUserId = null;
+        portalLoadPromise = null;
+        showLogin();
+        return;
+      }
+
+      if (
+        (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" ||
+          event === "INITIAL_SESSION") &&
+        session?.user
+      ) {
+        if (activePortalUserId !== session.user.id || !currentUser) {
+          startPortal(session).catch((error) => {
+            console.error("Authentication session error:", error);
+          });
+        }
+      }
+    }, 0);
+  });
+
+  authSubscription = data.subscription;
+}
+
+// INITIALIZE PORTAL
+
+async function initializePortal() {
+  setupNavigation();
+  setupForms();
+
+  updateDashboardClock();
+  window.setInterval(updateDashboardClock, 1000);
+
+  showLogin();
+  setupAuthListener();
+
+  try {
+    const { data, error } = await db.auth.getSession();
+    if (error) throw error;
+
+    if (data?.session?.user) {
+      await startPortal(data.session);
+    } else {
+      showLogin();
+    }
+  } catch (error) {
+    console.error("Session check failed:", error);
+    showMessage("login-message", "Could not check your login session. Please try signing in.", true);
+    showLogin();
+  }
+}
+
+document.addEventListener("DOMContentLoaded", initializePortal);
