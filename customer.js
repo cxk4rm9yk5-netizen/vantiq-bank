@@ -65,6 +65,37 @@ function formatDate(value) {
     : date.toLocaleString();
 }
 
+// Only a customer with an active profile is approved.
+function isApprovedCustomer() {
+  return String(customerProfile?.account_status || "")
+    .trim()
+    .toLowerCase() === "active";
+}
+
+function approvalMessage() {
+  return "Your application is awaiting administration approval. Your account number and balance will become available after approval.";
+}
+
+function formatPendingDashboard() {
+  customerAccount = null;
+
+  if ($("balance-amount")) {
+    $("balance-amount").textContent = "Pending approval";
+  }
+
+  if ($("account-number")) {
+    $("account-number").textContent = "Available after approval";
+  }
+
+  if ($("balance-updated")) {
+    $("balance-updated").textContent = approvalMessage();
+  }
+
+  if ($("profile-currency")) {
+    $("profile-currency").textContent = "Available after approval";
+  }
+}
+
 function syncCurrencySelectors() {
   const currency = accountCurrency();
 
@@ -166,15 +197,25 @@ async function loadProfile() {
 
   if (error) throw error;
 
+  // IMPORTANT:
+  // No customer profile means the application has not been approved.
   customerProfile = data || {
+    id: currentUser.id,
     full_name: currentUser.user_metadata?.full_name || "Customer",
     email: currentUser.email || "",
-    account_status: "Active"
+    account_status: "pending"
   };
+
+  // A missing or non-active status must never be treated as approved.
+  if (!customerProfile.account_status) {
+    customerProfile.account_status = "pending";
+  }
 
   const name = customerProfile.full_name || "Customer";
   const email = customerProfile.email || currentUser.email || "—";
-  const status = customerProfile.account_status || "Active";
+  const status = isApprovedCustomer()
+    ? "Active"
+    : "Pending approval";
 
   if ($("home-customer-name")) {
     $("home-customer-name").textContent = name;
@@ -202,6 +243,12 @@ async function loadProfile() {
 // CUSTOMER ACCOUNT
 
 async function loadAccount() {
+  // Do not even request customer account information until approved.
+  if (!isApprovedCustomer()) {
+    formatPendingDashboard();
+    return;
+  }
+
   const { data, error } = await db
     .from("customer_accounts")
     .select("balance, currency, account_number, updated_at")
@@ -215,6 +262,10 @@ async function loadAccount() {
   if (!data) {
     if ($("balance-amount")) {
       $("balance-amount").textContent = "Account not set up";
+    }
+
+    if ($("account-number")) {
+      $("account-number").textContent = "Not available";
     }
 
     if ($("balance-updated")) {
@@ -263,6 +314,18 @@ async function loadTransactions() {
   const body = $("transaction-list");
 
   if (!body || !currentUser) return;
+
+  if (!isApprovedCustomer()) {
+    body.innerHTML =
+      `<tr><td colspan="4">Transaction history will be available after approval.</td></tr>`;
+
+    if ($("full-transaction-list")) {
+      $("full-transaction-list").innerHTML =
+        `<tr><td colspan="4">Transaction history will be available after approval.</td></tr>`;
+    }
+
+    return;
+  }
 
   try {
     const [transactionResult, transferResult] = await Promise.all([
@@ -334,25 +397,34 @@ async function loadTransactions() {
     if (!allRows.length) {
       body.innerHTML =
         `<tr><td colspan="4">No transactions yet.</td></tr>`;
-      return;
+    } else {
+      body.innerHTML = allRows.map((item) => `
+        <tr>
+          <td>${escapeHtml(formatDate(item.date))}</td>
+          <td>${escapeHtml(item.type)}</td>
+          <td>${escapeHtml(item.description)}</td>
+          <td>${escapeHtml(
+            formatAmount(item.amount, item.currency)
+          )}</td>
+        </tr>
+      `).join("");
     }
 
-    body.innerHTML = allRows.map((item) => `
-      <tr>
-        <td>${escapeHtml(formatDate(item.date))}</td>
-        <td>${escapeHtml(item.type)}</td>
-        <td>${escapeHtml(item.description)}</td>
-        <td>${escapeHtml(
-          formatAmount(item.amount, item.currency)
-        )}</td>
-      </tr>
-    `).join("");
+    const fullBody = $("full-transaction-list");
+    if (fullBody) {
+      fullBody.innerHTML = body.innerHTML;
+    }
 
   } catch (error) {
     console.error("Transaction history error:", error);
 
     body.innerHTML =
       `<tr><td colspan="4">Could not load transaction history.</td></tr>`;
+
+    if ($("full-transaction-list")) {
+      $("full-transaction-list").innerHTML =
+        `<tr><td colspan="4">Could not load transaction history.</td></tr>`;
+    }
   }
 }
 
@@ -362,6 +434,12 @@ async function loadRequests() {
   const body = $("request-list");
 
   if (!body || !currentUser) return;
+
+  if (!isApprovedCustomer()) {
+    body.innerHTML =
+      `<tr><td colspan="4">Requests will be available after approval.</td></tr>`;
+    return;
+  }
 
   const tables = [
     { table: "deposit_requests", label: "Deposit" },
@@ -451,6 +529,8 @@ async function refreshDashboard() {
   }
 
   try {
+    // Re-check approval in case an administrator has just approved the account.
+    await loadProfile();
     await loadAccount();
 
     await Promise.all([
@@ -474,10 +554,26 @@ async function refreshDashboard() {
   }
 }
 
+// APPROVAL CHECK FOR FINANCIAL ACTIONS
+
+function requireApprovedCustomer(messageId) {
+  if (isApprovedCustomer()) return true;
+
+  showMessage(
+    messageId,
+    "Your application is still awaiting administration approval. This feature will become available after approval.",
+    true
+  );
+
+  return false;
+}
+
 // DEPOSIT REQUEST
 
 async function submitDeposit(event) {
   event.preventDefault();
+
+  if (!requireApprovedCustomer("deposit-message")) return;
 
   const amount = Number($("deposit-amount").value);
   const currency = accountCurrency();
@@ -594,6 +690,8 @@ function setupWithdrawalType() {
 
 async function submitWithdrawal(event) {
   event.preventDefault();
+
+  if (!requireApprovedCustomer("withdrawal-message")) return;
 
   const amount = Number($("withdrawal-amount").value);
   const currency = accountCurrency();
@@ -749,6 +847,8 @@ async function submitTransfer(event, transferType) {
 
   const isLocal = transferType === "local";
   const prefix = isLocal ? "local" : "international";
+
+  if (!requireApprovedCustomer(`${prefix}-transfer-message`)) return;
 
   const amount = Number($(`${prefix}-amount`).value);
   const currency = accountCurrency();
