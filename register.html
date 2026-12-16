@@ -114,6 +114,7 @@
       border-radius: 7px;
       line-height: 1.6;
       overflow-wrap: anywhere;
+      white-space: pre-line;
     }
 
     .message.success {
@@ -347,7 +348,10 @@ async function uploadDocuments() {
   form.reset();
 
   showMessage(
-    "Registration submitted successfully! Your passport and selfie have been securely uploaded. Please check your email and click the verification link. After verification, return to the VANTIQ homepage and sign in. Your application and documents will be available to the admin team for review.",
+    "Registration submitted successfully!\n\n" +
+    "Please check your email and click the verification link to confirm your email address.\n\n" +
+    "After verification, return to the VANTIQ homepage and sign in.\n\n" +
+    "You can then contact our support team through the Support section of your customer dashboard.",
     "success"
   );
 }
@@ -360,9 +364,6 @@ form.addEventListener("submit", async (event) => {
   message.className = "message";
 
   try {
-
-    // If signup succeeded earlier but document upload failed,
-    // retry the document upload without creating another account.
 
     if (pendingUpload) {
 
@@ -438,7 +439,6 @@ form.addEventListener("submit", async (event) => {
       );
     }
 
-    // Create a unique token for this registration's document upload.
     const uploadToken = makeUploadToken();
 
     const { data, error } = await client.auth.signUp({
@@ -456,8 +456,6 @@ form.addEventListener("submit", async (event) => {
           date_of_birth: dob,
           country_of_origin: country,
           phone_number: phone,
-
-          // Used by the Edge Function to authorize this upload.
           document_upload_token: uploadToken
         }
       }
@@ -481,7 +479,6 @@ form.addEventListener("submit", async (event) => {
       );
     }
 
-    // Keep the selected files available if the upload needs a retry.
     pendingUpload = {
       userId: data.user.id,
       token: uploadToken,
