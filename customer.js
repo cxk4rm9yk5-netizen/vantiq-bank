@@ -42,8 +42,14 @@ function escapeHtml(value) {
   })[character]);
 }
 
+// APPROVAL CHECK
+// Only a customer with account_status exactly equal to "active"
+// is allowed to see account information.
+
 function isApprovedCustomer() {
-  return String(customerProfile?.account_status || "").toLowerCase() === "active";
+  return String(customerProfile?.account_status || "")
+    .trim()
+    .toLowerCase() === "active";
 }
 
 function accountCurrency() {
@@ -81,6 +87,29 @@ function syncCurrencySelectors() {
 
     if (optionExists) element.value = currency;
   });
+}
+
+// CLEAR ACCOUNT INFORMATION BEFORE LOADING A CUSTOMER PROFILE
+
+function showPendingAccount() {
+  customerAccount = null;
+
+  if ($("balance-amount")) {
+    $("balance-amount").textContent = "Pending approval";
+  }
+
+  if ($("account-number")) {
+    $("account-number").textContent = "Pending approval";
+  }
+
+  if ($("balance-updated")) {
+    $("balance-updated").textContent =
+      "Your account details will appear after approval.";
+  }
+
+  if ($("profile-currency")) {
+    $("profile-currency").textContent = "Pending approval";
+  }
 }
 
 function updateDashboardClock() {
@@ -150,7 +179,7 @@ async function loadProfile() {
 
   if (error) throw error;
 
-  // No customer profile means the application has not been approved.
+  // No profile means the customer has not been approved.
   customerProfile = data || {
     id: currentUser.id,
     full_name: currentUser.user_metadata?.full_name || "Customer",
@@ -174,32 +203,22 @@ async function loadProfile() {
   if ($("profile-email")) $("profile-email").textContent = email;
   if ($("profile-status")) $("profile-status").textContent = status;
 
+  // Immediately hide account information for unapproved customers.
+  if (!isApprovedCustomer()) {
+    showPendingAccount();
+  }
+
   updateDashboardClock();
 }
 
 // CUSTOMER ACCOUNT
 
 async function loadAccount() {
-  customerAccount = null;
+  // Always clear previously loaded account information first.
+  showPendingAccount();
 
+  // Do not even request an account record unless the profile is active.
   if (!isApprovedCustomer()) {
-    if ($("balance-amount")) {
-      $("balance-amount").textContent = "Pending approval";
-    }
-
-    if ($("account-number")) {
-      $("account-number").textContent = "Pending approval";
-    }
-
-    if ($("balance-updated")) {
-      $("balance-updated").textContent =
-        "Your account details will appear after approval.";
-    }
-
-    if ($("profile-currency")) {
-      $("profile-currency").textContent = "Pending approval";
-    }
-
     return;
   }
 
@@ -210,6 +229,12 @@ async function loadAccount() {
     .maybeSingle();
 
   if (error) throw error;
+
+  // Check approval again before displaying the returned account.
+  if (!isApprovedCustomer()) {
+    showPendingAccount();
+    return;
+  }
 
   customerAccount = data;
 
@@ -247,6 +272,7 @@ async function loadTransactions() {
   if (!isApprovedCustomer()) {
     body.innerHTML =
       `<tr><td colspan="4">Transactions will be available after your account is approved.</td></tr>`;
+
     if ($("full-transaction-list")) {
       $("full-transaction-list").innerHTML =
         `<tr><td colspan="4">Transactions will be available after approval.</td></tr>`;
@@ -419,9 +445,13 @@ async function refreshDashboard() {
     ]);
   } catch (error) {
     console.error(error);
+
+    // Never leave old account details visible after a failed refresh.
+    showPendingAccount();
+
     if ($("balance-updated")) {
       $("balance-updated").textContent =
-        "Could not refresh account details.";
+        "Could not refresh account details. Please try again.";
     }
   } finally {
     if (button) {
@@ -810,6 +840,10 @@ async function startPortal(session) {
   currentUser = user;
   activePortalUserId = user.id;
 
+  // Hide account information immediately while the profile is checked.
+  customerProfile = null;
+  showPendingAccount();
+
   portalLoadPromise = (async () => {
     try {
       await loadProfile();
@@ -825,8 +859,10 @@ async function startPortal(session) {
     } catch (error) {
       console.error("Could not start customer portal:", error);
 
+      showPendingAccount();
       activePortalUserId = null;
       currentUser = null;
+      customerProfile = null;
 
       showMessage("login-message", error.message || "Could not load your account.", true);
       showLogin();
@@ -896,6 +932,7 @@ async function logout() {
   activePortalUserId = null;
   portalLoadPromise = null;
 
+  showPendingAccount();
   showLogin();
   $("login-form")?.reset();
 }
@@ -985,6 +1022,7 @@ function setupAuthListener() {
         customerAccount = null;
         activePortalUserId = null;
         portalLoadPromise = null;
+        showPendingAccount();
         showLogin();
         return;
       }
@@ -1015,6 +1053,7 @@ async function initializePortal() {
   updateDashboardClock();
   window.setInterval(updateDashboardClock, 1000);
 
+  showPendingAccount();
   showLogin();
   setupAuthListener();
 
