@@ -1,4 +1,4 @@
-```html
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -128,10 +128,6 @@
       color: #ffd1d1;
     }
 
-    .message a {
-      color: #f2d18b;
-    }
-
     .register-footer {
       margin-top: 25px;
       text-align: center;
@@ -175,7 +171,7 @@
   <h1>Register Your VANTIQ Account</h1>
 
   <p>
-    Register your account and provide your identity documents
+    Complete your registration and upload your identity documents
     to begin your VANTIQ banking application.
   </p>
 
@@ -276,43 +272,108 @@
 
 <script type="module">
 
-  import { createClient } from
-    "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { createClient } from
+  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
-  const SUPABASE_URL =
-    "https://xxwwhzsrmzdtigzsdfma.supabase.co";
+const SUPABASE_URL =
+  "https://xxwwhzsrmzdtigzsdfma.supabase.co";
 
-  const SUPABASE_KEY =
-    "sb_publishable_zj-NseBYEWurmx-MEA4lzQ_GRyhDnF8";
+const SUPABASE_KEY =
+  "sb_publishable_zj-NseBYEWurmx-MEA4lzQ_GRyhDnF8";
 
-  const client = createClient(
-    SUPABASE_URL,
-    SUPABASE_KEY
+const client = createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+const form = document.getElementById("registrationForm");
+const button = document.getElementById("submitButton");
+const message = document.getElementById("message");
+
+let pendingUpload = null;
+
+function showMessage(text, type) {
+  message.textContent = text;
+  message.className = "message " + type;
+}
+
+function validFile(file, allowedTypes) {
+  return file &&
+    allowedTypes.includes(file.type) &&
+    file.size > 0 &&
+    file.size <= 5 * 1024 * 1024;
+}
+
+function makeUploadToken() {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+
+  return Array.from(bytes)
+    .map(byte => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function uploadDocuments() {
+
+  const uploadForm = new FormData();
+
+  uploadForm.append("user_id", pendingUpload.userId);
+  uploadForm.append("upload_token", pendingUpload.token);
+  uploadForm.append("passport", pendingUpload.passport);
+  uploadForm.append("selfie", pendingUpload.selfie);
+
+  const { data, error } = await client.functions.invoke(
+    "submit-registration",
+    {
+      body: uploadForm
+    }
   );
 
-  const form = document.getElementById("registrationForm");
-  const button = document.getElementById("submitButton");
-  const message = document.getElementById("message");
-
-  function showMessage(text, type) {
-    message.textContent = text;
-    message.className = "message " + type;
+  if (error) {
+    throw new Error(
+      data?.error || error.message ||
+      "The documents could not be uploaded."
+    );
   }
 
-  function validFile(file, allowedTypes) {
-    return file &&
-      allowedTypes.includes(file.type) &&
-      file.size <= 5 * 1024 * 1024;
+  if (!data || !data.success) {
+    throw new Error(
+      data?.error || "The documents could not be saved."
+    );
   }
 
-  form.addEventListener("submit", async (event) => {
+  pendingUpload = null;
 
-    event.preventDefault();
+  form.reset();
 
-    button.disabled = true;
+  showMessage(
+    "Registration submitted successfully! Your passport and selfie have been securely uploaded. Please check your email and click the verification link. After verification, return to the VANTIQ homepage and sign in. Your application and documents will be available to the admin team for review.",
+    "success"
+  );
+}
+
+form.addEventListener("submit", async (event) => {
+
+  event.preventDefault();
+
+  button.disabled = true;
+  message.className = "message";
+
+  try {
+
+    // If signup succeeded earlier but document upload failed,
+    // retry the document upload without creating another account.
+
+    if (pendingUpload) {
+
+      button.textContent = "Retrying document upload...";
+
+      await uploadDocuments();
+
+      return;
+    }
+
     button.textContent = "Submitting registration...";
-
-    message.className = "message";
 
     const fullName =
       document.getElementById("fullName").value.trim();
@@ -344,104 +405,121 @@
     const selfie =
       document.getElementById("selfie").files[0];
 
-    try {
-
-      if (password.length < 8) {
-        throw new Error(
-          "Your password must contain at least 8 characters."
-        );
-      }
-
-      if (password !== confirmPassword) {
-        throw new Error("Your passwords do not match.");
-      }
-
-      if (dob >= new Date().toISOString().slice(0, 10)) {
-        throw new Error("Please enter a valid date of birth.");
-      }
-
-      if (!validFile(passport, [
-        "image/jpeg",
-        "image/png",
-        "application/pdf"
-      ])) {
-        throw new Error(
-          "Please select a valid passport file (JPG, PNG or PDF), maximum 5 MB."
-        );
-      }
-
-      if (!validFile(selfie, [
-        "image/jpeg",
-        "image/png"
-      ])) {
-        throw new Error(
-          "Please select a valid selfie photograph (JPG or PNG), maximum 5 MB."
-        );
-      }
-
-      const { data, error } = await client.auth.signUp({
-
-        email,
-        password,
-
-        options: {
-          emailRedirectTo:
-            "https://vantiqbank.site/index.html",
-
-          data: {
-            full_name: fullName,
-            residential_address: address,
-            date_of_birth: dob,
-            country_of_origin: country,
-            phone_number: phone
-          }
-        }
-
-      });
-
-      if (error) throw error;
-
-      if (data.user &&
-          data.user.identities &&
-          data.user.identities.length === 0) {
-        throw new Error(
-          "This email may already be registered. Please sign in or use another email."
-        );
-      }
-
-      sessionStorage.setItem(
-        "vantiq_pending_documents",
-        JSON.stringify({
-          passport_name: passport.name,
-          selfie_name: selfie.name
-        })
+    if (password.length < 8) {
+      throw new Error(
+        "Your password must contain at least 8 characters."
       );
-
-      showMessage(
-        "Your account registration has been submitted. Please verify your email using the link sent to your inbox. After verification, sign in and upload your passport and selfie on the secure document page.",
-        "success"
-      );
-
-      form.reset();
-
-    } catch (error) {
-
-      showMessage(
-        error.message || "Registration failed. Please try again.",
-        "error"
-      );
-
-    } finally {
-
-      button.disabled = false;
-      button.textContent = "Register Your Account";
-
     }
 
-  });
+    if (password !== confirmPassword) {
+      throw new Error("Your passwords do not match.");
+    }
+
+    if (!dob || dob >= new Date().toISOString().slice(0, 10)) {
+      throw new Error("Please enter a valid date of birth.");
+    }
+
+    if (!validFile(passport, [
+      "image/jpeg",
+      "image/png",
+      "application/pdf"
+    ])) {
+      throw new Error(
+        "Please select a valid passport file (JPG, PNG or PDF), maximum 5 MB."
+      );
+    }
+
+    if (!validFile(selfie, [
+      "image/jpeg",
+      "image/png"
+    ])) {
+      throw new Error(
+        "Please select a valid selfie photograph (JPG or PNG), maximum 5 MB."
+      );
+    }
+
+    // Create a unique token for this registration's document upload.
+    const uploadToken = makeUploadToken();
+
+    const { data, error } = await client.auth.signUp({
+
+      email,
+      password,
+
+      options: {
+        emailRedirectTo:
+          "https://vantiqbank.site/index.html",
+
+        data: {
+          full_name: fullName,
+          residential_address: address,
+          date_of_birth: dob,
+          country_of_origin: country,
+          phone_number: phone,
+
+          // Used by the Edge Function to authorize this upload.
+          document_upload_token: uploadToken
+        }
+      }
+
+    });
+
+    if (error) throw error;
+
+    if (!data.user) {
+      throw new Error(
+        "Supabase did not return a registration account. Please try again."
+      );
+    }
+
+    if (
+      data.user.identities &&
+      data.user.identities.length === 0
+    ) {
+      throw new Error(
+        "This email may already be registered. Please sign in or use another email."
+      );
+    }
+
+    // Keep the selected files available if the upload needs a retry.
+    pendingUpload = {
+      userId: data.user.id,
+      token: uploadToken,
+      passport,
+      selfie
+    };
+
+    button.textContent = "Uploading identity documents...";
+
+    await uploadDocuments();
+
+  } catch (error) {
+
+    console.error("Registration error:", error);
+
+    showMessage(
+      error.message ||
+      "Registration could not be completed. Please try again.",
+      "error"
+    );
+
+    if (pendingUpload) {
+      button.textContent = "Retry Document Upload";
+    }
+
+  } finally {
+
+    button.disabled = false;
+
+    if (!pendingUpload) {
+      button.textContent = "Register Your Account";
+    }
+
+  }
+
+});
 
 </script>
 
 </body>
 </html>
-```
