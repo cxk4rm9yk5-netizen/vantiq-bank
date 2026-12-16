@@ -43,8 +43,6 @@ function escapeHtml(value) {
 }
 
 // APPROVAL CHECK
-// Only a customer with account_status exactly equal to "active"
-// is allowed to see account information.
 
 function isApprovedCustomer() {
   return String(customerProfile?.account_status || "")
@@ -89,7 +87,7 @@ function syncCurrencySelectors() {
   });
 }
 
-// CLEAR ACCOUNT INFORMATION BEFORE LOADING A CUSTOMER PROFILE
+// CLEAR ACCOUNT INFORMATION
 
 function showPendingAccount() {
   customerAccount = null;
@@ -111,6 +109,8 @@ function showPendingAccount() {
     $("profile-currency").textContent = "Pending approval";
   }
 }
+
+// DASHBOARD CLOCK
 
 function updateDashboardClock() {
   const now = new Date();
@@ -179,7 +179,6 @@ async function loadProfile() {
 
   if (error) throw error;
 
-  // No profile means the customer has not been approved.
   customerProfile = data || {
     id: currentUser.id,
     full_name: currentUser.user_metadata?.full_name || "Customer",
@@ -203,7 +202,6 @@ async function loadProfile() {
   if ($("profile-email")) $("profile-email").textContent = email;
   if ($("profile-status")) $("profile-status").textContent = status;
 
-  // Immediately hide account information for unapproved customers.
   if (!isApprovedCustomer()) {
     showPendingAccount();
   }
@@ -214,10 +212,8 @@ async function loadProfile() {
 // CUSTOMER ACCOUNT
 
 async function loadAccount() {
-  // Always clear previously loaded account information first.
   showPendingAccount();
 
-  // Do not even request an account record unless the profile is active.
   if (!isApprovedCustomer()) {
     return;
   }
@@ -230,7 +226,6 @@ async function loadAccount() {
 
   if (error) throw error;
 
-  // Check approval again before displaying the returned account.
   if (!isApprovedCustomer()) {
     showPendingAccount();
     return;
@@ -239,26 +234,33 @@ async function loadAccount() {
   customerAccount = data;
 
   if (!data) {
-    $("balance-amount").textContent = "Account not set up";
-    $("account-number").textContent = "Not available";
-    $("balance-updated").textContent =
-      "Please contact customer support.";
-    $("profile-currency").textContent = "—";
+    if ($("balance-amount")) $("balance-amount").textContent = "Account not set up";
+    if ($("account-number")) $("account-number").textContent = "Not available";
+    if ($("balance-updated")) {
+      $("balance-updated").textContent = "Please contact customer support.";
+    }
+    if ($("profile-currency")) $("profile-currency").textContent = "—";
     return;
   }
 
   const currency = accountCurrency();
 
-  $("balance-amount").textContent =
-    formatAmount(data.balance, currency);
+  if ($("balance-amount")) {
+    $("balance-amount").textContent = formatAmount(data.balance, currency);
+  }
 
-  $("balance-updated").textContent =
-    `Last updated: ${data.updated_at ? formatDate(data.updated_at) : "Not available"}`;
+  if ($("balance-updated")) {
+    $("balance-updated").textContent =
+      `Last updated: ${data.updated_at ? formatDate(data.updated_at) : "Not available"}`;
+  }
 
-  $("profile-currency").textContent = currency;
+  if ($("profile-currency")) {
+    $("profile-currency").textContent = currency;
+  }
 
-  $("account-number").textContent =
-    data.account_number || "Not available";
+  if ($("account-number")) {
+    $("account-number").textContent = data.account_number || "Not available";
+  }
 
   syncCurrencySelectors();
 }
@@ -446,7 +448,6 @@ async function refreshDashboard() {
   } catch (error) {
     console.error(error);
 
-    // Never leave old account details visible after a failed refresh.
     showPendingAccount();
 
     if ($("balance-updated")) {
@@ -784,12 +785,13 @@ async function submitTransfer(event, transferType) {
   }
 }
 
-// CUSTOMER SUPPORT
+// CUSTOMER SUPPORT WITH EMAIL NOTIFICATION
 
 async function submitSupport(event) {
   event.preventDefault();
 
-  const message = $("support-message").value.trim();
+  const messageElement = $("support-message");
+  const message = messageElement?.value.trim();
 
   if (!message) {
     showMessage("support-feedback", "Please enter a message.", true);
@@ -797,24 +799,78 @@ async function submitSupport(event) {
   }
 
   const button = event.submitter;
-  if (button) button.disabled = true;
+
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Sending...";
+  }
 
   try {
-    const { error } = await db.from("support_messages").insert({
-      user_id: currentUser.id,
-      message,
-      status: "Pending"
+    // Confirm that the customer is still signed in.
+    const { data: authData, error: authError } = await db.auth.getUser();
+
+    if (authError) throw authError;
+
+    if (!authData?.user || authData.user.id !== currentUser?.id) {
+      throw new Error("Please sign in again before sending your message.");
+    }
+
+    // Save the support message in Supabase.
+    const { data: savedMessage, error: insertError } = await db
+      .from("support_messages")
+      .insert({
+        user_id: currentUser.id,
+        message,
+        status: "Pending"
+      })
+      .select("id")
+      .single();
+
+    if (insertError) throw insertError;
+
+    if (!savedMessage?.id) {
+      throw new Error("Your message could not be confirmed as saved.");
+    }
+
+    // Send the saved message ID to the Supabase Edge Function.
+    const { error: emailError } = await db.functions.invoke("notify-support", {
+      body: {
+        messageId: savedMessage.id
+      }
     });
 
-    if (error) throw error;
-
+    // Clear the form because the message has already been saved.
     $("support-form").reset();
-    showMessage("support-feedback", "Your message has been sent to support.");
+
+    if (emailError) {
+      console.error("Support email notification failed:", emailError);
+
+      showMessage(
+        "support-feedback",
+        "Your message was saved, but the email notification could not be sent. Please try again later.",
+        true
+      );
+    } else {
+      showMessage(
+        "support-feedback",
+        "Your message has been sent successfully. Our support team has been notified."
+      );
+    }
+
   } catch (error) {
-    console.error(error);
-    showMessage("support-feedback", error.message || "Could not send your message.", true);
+    console.error("Support submission error:", error);
+
+    showMessage(
+      "support-feedback",
+      error.message || "Could not send your message.",
+      true
+    );
+
   } finally {
-    if (button) button.disabled = false;
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Send Message";
+    }
   }
 }
 
@@ -840,7 +896,6 @@ async function startPortal(session) {
   currentUser = user;
   activePortalUserId = user.id;
 
-  // Hide account information immediately while the profile is checked.
   customerProfile = null;
   showPendingAccount();
 
