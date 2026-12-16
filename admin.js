@@ -878,7 +878,6 @@ document.addEventListener("click", async event => {
       return;
     }
 
-    // Only allow files inside this applicant's folder.
     if (
       typeof documentPath !== "string" ||
       !documentPath.startsWith(application.user_id + "/")
@@ -887,7 +886,7 @@ document.addEventListener("click", async event => {
       return;
     }
 
-    // Open a blank tab immediately to avoid popup blocking.
+    // Open a preview tab immediately.
     const previewWindow = window.open("about:blank", "_blank");
 
     if (!previewWindow) {
@@ -899,29 +898,78 @@ document.addEventListener("click", async event => {
 
     documentButton.disabled = true;
 
-    showDashboardMessage(
-      `Opening applicant's ${documentType}...`
-    );
+    showDashboardMessage(`Loading ${documentType}...`);
+
+    let fileUrl = null;
 
     try {
-      const { data, error } = await client.storage
+      // Download the private file using the signed-in admin session.
+      const { data: file, error } = await client.storage
         .from("identity-documents")
-        .createSignedUrl(documentPath, 300);
+        .download(documentPath);
 
       if (error) throw error;
 
-      if (!data?.signedUrl) {
-        throw new Error("A viewing link could not be created.");
+      if (!file) {
+        throw new Error("The document file could not be downloaded.");
       }
 
-      previewWindow.location.href = data.signedUrl;
+      fileUrl = URL.createObjectURL(file);
+
+      previewWindow.document.title =
+        documentType === "passport"
+          ? "Passport Preview"
+          : "Selfie Preview";
+
+      previewWindow.document.body.style.cssText =
+        "margin:0;background:#171717;display:flex;align-items:center;justify-content:center;min-height:100vh;";
+
+      if (file.type === "application/pdf") {
+        const pdf = previewWindow.document.createElement("iframe");
+
+        pdf.src = fileUrl;
+
+        pdf.title = "Applicant document";
+
+        pdf.style.cssText =
+          "width:100%;height:100vh;border:0;background:#fff;";
+
+        previewWindow.document.body.appendChild(pdf);
+
+      } else if (file.type.startsWith("image/")) {
+        const image = previewWindow.document.createElement("img");
+
+        image.src = fileUrl;
+
+        image.alt = documentType === "passport"
+          ? "Applicant passport"
+          : "Applicant selfie";
+
+        image.style.cssText =
+          "max-width:100%;max-height:100vh;object-fit:contain;";
+
+        previewWindow.document.body.appendChild(image);
+
+      } else {
+        throw new Error("This document format cannot be previewed.");
+      }
+
+      previewWindow.addEventListener("beforeunload", () => {
+        if (fileUrl) {
+          URL.revokeObjectURL(fileUrl);
+        }
+      });
 
       showDashboardMessage(
-        `${documentType === "passport" ? "Passport" : "Selfie"} opened. The temporary viewing link expires in 5 minutes.`
+        `${documentType === "passport" ? "Passport" : "Selfie"} opened successfully.`
       );
 
     } catch (error) {
       console.error("Document viewing error:", error);
+
+      if (fileUrl) {
+        URL.revokeObjectURL(fileUrl);
+      }
 
       previewWindow.close();
 
