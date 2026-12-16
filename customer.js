@@ -4,7 +4,6 @@
 const SUPABASE_URL = "https://xxwwhzsrmzdtigzsdfma.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_zj-NseBYEWurmx-MEA4lzQ_GRyhDnF8";
 
-// SUPABASE CLIENT
 const db = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_ANON_KEY,
@@ -29,7 +28,6 @@ const $ = (id) => document.getElementById(id);
 function showMessage(id, message, isError = false) {
   const element = $(id);
   if (!element) return;
-
   element.textContent = message;
   element.style.color = isError ? "#c23b47" : "#16865b";
 }
@@ -42,6 +40,10 @@ function escapeHtml(value) {
     '"': "&quot;",
     "'": "&#39;"
   })[character]);
+}
+
+function isApprovedCustomer() {
+  return String(customerProfile?.account_status || "").toLowerCase() === "active";
 }
 
 function accountCurrency() {
@@ -57,43 +59,8 @@ function formatAmount(amount, currency = accountCurrency()) {
 
 function formatDate(value) {
   if (!value) return "—";
-
   const date = new Date(value);
-
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : date.toLocaleString();
-}
-
-// Only a customer with an active profile is approved.
-function isApprovedCustomer() {
-  return String(customerProfile?.account_status || "")
-    .trim()
-    .toLowerCase() === "active";
-}
-
-function approvalMessage() {
-  return "Your application is awaiting administration approval. Your account number and balance will become available after approval.";
-}
-
-function formatPendingDashboard() {
-  customerAccount = null;
-
-  if ($("balance-amount")) {
-    $("balance-amount").textContent = "Pending approval";
-  }
-
-  if ($("account-number")) {
-    $("account-number").textContent = "Available after approval";
-  }
-
-  if ($("balance-updated")) {
-    $("balance-updated").textContent = approvalMessage();
-  }
-
-  if ($("profile-currency")) {
-    $("profile-currency").textContent = "Available after approval";
-  }
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
 }
 
 function syncCurrencySelectors() {
@@ -112,20 +79,15 @@ function syncCurrencySelectors() {
       option => option.value === currency
     );
 
-    if (optionExists) {
-      element.value = currency;
-    }
+    if (optionExists) element.value = currency;
   });
 }
-
-// CLOCK AND GREETING
 
 function updateDashboardClock() {
   const now = new Date();
   const hour = now.getHours();
 
   let greeting = "Good evening";
-
   if (hour < 12) greeting = "Good morning";
   else if (hour < 18) greeting = "Good afternoon";
 
@@ -152,12 +114,9 @@ function updateDashboardClock() {
   }
 }
 
-// SCREEN DISPLAY
-
 function showDashboard() {
   $("login-screen")?.classList.add("hidden");
   $("dashboard")?.classList.remove("hidden");
-
   updateDashboardClock();
 }
 
@@ -172,18 +131,12 @@ function navigateTo(sectionName) {
   });
 
   const target = $(`${sectionName}-section`);
-
-  if (target) {
-    target.classList.remove("hidden");
-  }
+  if (target) target.classList.remove("hidden");
 
   $("menu-panel")?.classList.add("hidden");
   $("menu-toggle")?.setAttribute("aria-expanded", "false");
 
-  window.scrollTo({
-    top: 0,
-    behavior: "smooth"
-  });
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 // CUSTOMER PROFILE
@@ -197,25 +150,17 @@ async function loadProfile() {
 
   if (error) throw error;
 
-  // IMPORTANT:
   // No customer profile means the application has not been approved.
   customerProfile = data || {
     id: currentUser.id,
     full_name: currentUser.user_metadata?.full_name || "Customer",
     email: currentUser.email || "",
-    account_status: "pending"
+    account_status: "Pending approval"
   };
-
-  // A missing or non-active status must never be treated as approved.
-  if (!customerProfile.account_status) {
-    customerProfile.account_status = "pending";
-  }
 
   const name = customerProfile.full_name || "Customer";
   const email = customerProfile.email || currentUser.email || "—";
-  const status = isApprovedCustomer()
-    ? "Active"
-    : "Pending approval";
+  const status = customerProfile.account_status || "Pending approval";
 
   if ($("home-customer-name")) {
     $("home-customer-name").textContent = name;
@@ -225,17 +170,9 @@ async function loadProfile() {
     $("home-account-status").textContent = status;
   }
 
-  if ($("profile-name")) {
-    $("profile-name").textContent = name;
-  }
-
-  if ($("profile-email")) {
-    $("profile-email").textContent = email;
-  }
-
-  if ($("profile-status")) {
-    $("profile-status").textContent = status;
-  }
+  if ($("profile-name")) $("profile-name").textContent = name;
+  if ($("profile-email")) $("profile-email").textContent = email;
+  if ($("profile-status")) $("profile-status").textContent = status;
 
   updateDashboardClock();
 }
@@ -243,9 +180,26 @@ async function loadProfile() {
 // CUSTOMER ACCOUNT
 
 async function loadAccount() {
-  // Do not even request customer account information until approved.
+  customerAccount = null;
+
   if (!isApprovedCustomer()) {
-    formatPendingDashboard();
+    if ($("balance-amount")) {
+      $("balance-amount").textContent = "Pending approval";
+    }
+
+    if ($("account-number")) {
+      $("account-number").textContent = "Pending approval";
+    }
+
+    if ($("balance-updated")) {
+      $("balance-updated").textContent =
+        "Your account details will appear after approval.";
+    }
+
+    if ($("profile-currency")) {
+      $("profile-currency").textContent = "Pending approval";
+    }
+
     return;
   }
 
@@ -260,50 +214,26 @@ async function loadAccount() {
   customerAccount = data;
 
   if (!data) {
-    if ($("balance-amount")) {
-      $("balance-amount").textContent = "Account not set up";
-    }
-
-    if ($("account-number")) {
-      $("account-number").textContent = "Not available";
-    }
-
-    if ($("balance-updated")) {
-      $("balance-updated").textContent =
-        "Please contact customer support.";
-    }
-
-    if ($("profile-currency")) {
-      $("profile-currency").textContent = "—";
-    }
-
+    $("balance-amount").textContent = "Account not set up";
+    $("account-number").textContent = "Not available";
+    $("balance-updated").textContent =
+      "Please contact customer support.";
+    $("profile-currency").textContent = "—";
     return;
   }
 
   const currency = accountCurrency();
 
-  if ($("balance-amount")) {
-    $("balance-amount").textContent =
-      formatAmount(data.balance, currency);
-  }
+  $("balance-amount").textContent =
+    formatAmount(data.balance, currency);
 
-  if ($("balance-updated")) {
-    $("balance-updated").textContent =
-      `Last updated: ${
-        data.updated_at
-          ? formatDate(data.updated_at)
-          : "Not available"
-      }`;
-  }
+  $("balance-updated").textContent =
+    `Last updated: ${data.updated_at ? formatDate(data.updated_at) : "Not available"}`;
 
-  if ($("profile-currency")) {
-    $("profile-currency").textContent = currency;
-  }
+  $("profile-currency").textContent = currency;
 
-  if ($("account-number")) {
-    $("account-number").textContent =
-      data.account_number || "Not available";
-  }
+  $("account-number").textContent =
+    data.account_number || "Not available";
 
   syncCurrencySelectors();
 }
@@ -312,55 +242,39 @@ async function loadAccount() {
 
 async function loadTransactions() {
   const body = $("transaction-list");
-
   if (!body || !currentUser) return;
 
   if (!isApprovedCustomer()) {
     body.innerHTML =
-      `<tr><td colspan="4">Transaction history will be available after approval.</td></tr>`;
-
+      `<tr><td colspan="4">Transactions will be available after your account is approved.</td></tr>`;
     if ($("full-transaction-list")) {
       $("full-transaction-list").innerHTML =
-        `<tr><td colspan="4">Transaction history will be available after approval.</td></tr>`;
+        `<tr><td colspan="4">Transactions will be available after approval.</td></tr>`;
     }
-
     return;
   }
 
   try {
     const [transactionResult, transferResult] = await Promise.all([
-      db
-        .from("account_transactions")
-        .select(
-          "transaction_type, amount, currency, description, reference, created_at"
-        )
+      db.from("account_transactions")
+        .select("transaction_type, amount, currency, description, reference, created_at")
         .eq("user_id", currentUser.id)
         .order("created_at", { ascending: false })
         .limit(50),
 
-      db
-        .from("transfer_requests")
+      db.from("transfer_requests")
         .select("id, amount, currency, status, created_at")
         .eq("sender_id", currentUser.id)
         .order("created_at", { ascending: false })
         .limit(50)
     ]);
 
-    if (transactionResult.error) {
-      throw transactionResult.error;
-    }
-
-    if (transferResult.error) {
-      throw transferResult.error;
-    }
+    if (transactionResult.error) throw transactionResult.error;
+    if (transferResult.error) throw transferResult.error;
 
     const transactionRows = (transactionResult.data || []).map((item) => {
-      let description =
-        item.description || item.reference || "Account transaction";
-
-      if (description === "Withdrawal reserved") {
-        description = "Pending";
-      }
+      let description = item.description || item.reference || "Account transaction";
+      if (description === "Withdrawal reserved") description = "Pending";
 
       return {
         date: item.created_at,
@@ -373,13 +287,8 @@ async function loadTransactions() {
 
     const transferRows = (transferResult.data || []).map((item) => {
       const status = String(item.status || "pending").toLowerCase();
-
-      let displayStatus =
-        status.charAt(0).toUpperCase() + status.slice(1);
-
-      if (status === "approved") {
-        displayStatus = "Completed";
-      }
+      let displayStatus = status.charAt(0).toUpperCase() + status.slice(1);
+      if (status === "approved") displayStatus = "Completed";
 
       return {
         date: item.created_at,
@@ -394,37 +303,26 @@ async function loadTransactions() {
       .sort((a, b) => new Date(b.date) - new Date(a.date))
       .slice(0, 50);
 
-    if (!allRows.length) {
-      body.innerHTML =
-        `<tr><td colspan="4">No transactions yet.</td></tr>`;
-    } else {
-      body.innerHTML = allRows.map((item) => `
-        <tr>
-          <td>${escapeHtml(formatDate(item.date))}</td>
-          <td>${escapeHtml(item.type)}</td>
-          <td>${escapeHtml(item.description)}</td>
-          <td>${escapeHtml(
-            formatAmount(item.amount, item.currency)
-          )}</td>
-        </tr>
-      `).join("");
-    }
+    const html = allRows.length
+      ? allRows.map((item) => `
+          <tr>
+            <td>${escapeHtml(formatDate(item.date))}</td>
+            <td>${escapeHtml(item.type)}</td>
+            <td>${escapeHtml(item.description)}</td>
+            <td>${escapeHtml(formatAmount(item.amount, item.currency))}</td>
+          </tr>
+        `).join("")
+      : `<tr><td colspan="4">No transactions yet.</td></tr>`;
 
-    const fullBody = $("full-transaction-list");
-    if (fullBody) {
-      fullBody.innerHTML = body.innerHTML;
-    }
-
-  } catch (error) {
-    console.error("Transaction history error:", error);
-
-    body.innerHTML =
-      `<tr><td colspan="4">Could not load transaction history.</td></tr>`;
+    body.innerHTML = html;
 
     if ($("full-transaction-list")) {
-      $("full-transaction-list").innerHTML =
-        `<tr><td colspan="4">Could not load transaction history.</td></tr>`;
+      $("full-transaction-list").innerHTML = html;
     }
+  } catch (error) {
+    console.error("Transaction history error:", error);
+    body.innerHTML =
+      `<tr><td colspan="4">Could not load transaction history.</td></tr>`;
   }
 }
 
@@ -432,23 +330,18 @@ async function loadTransactions() {
 
 async function loadRequests() {
   const body = $("request-list");
-
   if (!body || !currentUser) return;
 
   if (!isApprovedCustomer()) {
     body.innerHTML =
-      `<tr><td colspan="4">Requests will be available after approval.</td></tr>`;
+      `<tr><td colspan="4">Requests will be available after your account is approved.</td></tr>`;
     return;
   }
 
   const tables = [
     { table: "deposit_requests", label: "Deposit" },
     { table: "withdrawal_requests", label: "Withdrawal" },
-    {
-      table: "transfer_requests",
-      label: "Bank transfer",
-      userColumn: "sender_id"
-    }
+    { table: "transfer_requests", label: "Bank transfer", userColumn: "sender_id" }
   ];
 
   const results = await Promise.all(
@@ -485,13 +378,8 @@ async function loadRequests() {
   }
 
   body.innerHTML = allRequests.map((request) => {
-    let status = String(
-      request.status || "Pending"
-    ).toLowerCase();
-
-    if (status === "approved") {
-      status = "completed";
-    }
+    let status = String(request.status || "Pending").toLowerCase();
+    if (status === "approved") status = "completed";
 
     const statusClass =
       ["completed", "rejected"].includes(status) ? status : "";
@@ -503,14 +391,8 @@ async function loadRequests() {
       <tr>
         <td>${escapeHtml(formatDate(request.created_at))}</td>
         <td>${escapeHtml(request.requestType)}</td>
-        <td>${escapeHtml(
-          formatAmount(request.amount, request.currency)
-        )}</td>
-        <td>
-          <span class="status ${statusClass}">
-            ${escapeHtml(displayStatus)}
-          </span>
-        </td>
+        <td>${escapeHtml(formatAmount(request.amount, request.currency))}</td>
+        <td><span class="status ${statusClass}">${escapeHtml(displayStatus)}</span></td>
       </tr>
     `;
   }).join("");
@@ -522,14 +404,12 @@ async function refreshDashboard() {
   if (!currentUser) return;
 
   const button = $("refresh-balance");
-
   if (button) {
     button.disabled = true;
     button.textContent = "Refreshing...";
   }
 
   try {
-    // Re-check approval in case an administrator has just approved the account.
     await loadProfile();
     await loadAccount();
 
@@ -537,15 +417,12 @@ async function refreshDashboard() {
       loadTransactions(),
       loadRequests()
     ]);
-
   } catch (error) {
     console.error(error);
-
     if ($("balance-updated")) {
       $("balance-updated").textContent =
         "Could not refresh account details.";
     }
-
   } finally {
     if (button) {
       button.disabled = false;
@@ -554,14 +431,12 @@ async function refreshDashboard() {
   }
 }
 
-// APPROVAL CHECK FOR FINANCIAL ACTIONS
-
-function requireApprovedCustomer(messageId) {
+function requireApproval(messageId) {
   if (isApprovedCustomer()) return true;
 
   showMessage(
     messageId,
-    "Your application is still awaiting administration approval. This feature will become available after approval.",
+    "Your application is awaiting approval. These services will become available after approval.",
     true
   );
 
@@ -573,35 +448,28 @@ function requireApprovedCustomer(messageId) {
 async function submitDeposit(event) {
   event.preventDefault();
 
-  if (!requireApprovedCustomer("deposit-message")) return;
+  if (!requireApproval("deposit-message")) return;
 
   const amount = Number($("deposit-amount").value);
   const currency = accountCurrency();
   const reference = $("deposit-reference").value.trim();
 
   if (!Number.isFinite(amount) || amount <= 0 || !reference) {
-    showMessage(
-      "deposit-message",
-      "Enter a valid amount and payment reference.",
-      true
-    );
+    showMessage("deposit-message", "Enter a valid amount and payment reference.", true);
     return;
   }
 
   const button = event.submitter;
-
   if (button) button.disabled = true;
 
   try {
-    const { error } = await db
-      .from("deposit_requests")
-      .insert({
-        user_id: currentUser.id,
-        amount,
-        currency,
-        reference,
-        status: "Pending"
-      });
+    const { error } = await db.from("deposit_requests").insert({
+      user_id: currentUser.id,
+      amount,
+      currency,
+      reference,
+      status: "Pending"
+    });
 
     if (error) throw error;
 
@@ -614,16 +482,9 @@ async function submitDeposit(event) {
     );
 
     await loadRequests();
-
   } catch (error) {
     console.error(error);
-
-    showMessage(
-      "deposit-message",
-      error.message || "Could not submit your deposit request.",
-      true
-    );
-
+    showMessage("deposit-message", error.message || "Could not submit your deposit request.", true);
   } finally {
     if (button) button.disabled = false;
   }
@@ -639,50 +500,34 @@ function setupWithdrawalType() {
   if (!typeSelect || !localFields || !internationalFields) return;
 
   const localInputs = localFields.querySelectorAll("input");
-  const internationalInputs =
-    internationalFields.querySelectorAll("input");
+  const internationalInputs = internationalFields.querySelectorAll("input");
 
   function updateWithdrawalFields() {
     const type = typeSelect.value;
-
     const isLocal = type === "local";
     const isInternational = type === "international";
 
     localFields.classList.toggle("hidden", !isLocal);
-    internationalFields.classList.toggle(
-      "hidden",
-      !isInternational
-    );
+    internationalFields.classList.toggle("hidden", !isInternational);
 
     localInputs.forEach((input) => {
-      input.required =
-        isLocal && input.id !== "withdrawal-local-code";
+      input.required = isLocal && input.id !== "withdrawal-local-code";
     });
 
     internationalInputs.forEach((input) => {
-      input.required =
-        isInternational && [
-          "withdrawal-int-country",
-          "withdrawal-int-bank",
-          "withdrawal-int-holder",
-          "withdrawal-int-swift"
-        ].includes(input.id);
+      input.required = isInternational && [
+        "withdrawal-int-country",
+        "withdrawal-int-bank",
+        "withdrawal-int-holder",
+        "withdrawal-int-swift"
+      ].includes(input.id);
     });
 
-    const internationalAccount = $("withdrawal-int-account");
-    const internationalIban = $("withdrawal-int-iban");
-
-    if (internationalAccount) {
-      internationalAccount.required = false;
-    }
-
-    if (internationalIban) {
-      internationalIban.required = false;
-    }
+    if ($("withdrawal-int-account")) $("withdrawal-int-account").required = false;
+    if ($("withdrawal-int-iban")) $("withdrawal-int-iban").required = false;
   }
 
   typeSelect.addEventListener("change", updateWithdrawalFields);
-
   updateWithdrawalFields();
 }
 
@@ -691,27 +536,19 @@ function setupWithdrawalType() {
 async function submitWithdrawal(event) {
   event.preventDefault();
 
-  if (!requireApprovedCustomer("withdrawal-message")) return;
+  if (!requireApproval("withdrawal-message")) return;
 
   const amount = Number($("withdrawal-amount").value);
   const currency = accountCurrency();
   const withdrawalType = $("withdrawal-type").value;
 
   if (!Number.isFinite(amount) || amount <= 0) {
-    showMessage(
-      "withdrawal-message",
-      "Enter a valid withdrawal amount.",
-      true
-    );
+    showMessage("withdrawal-message", "Enter a valid withdrawal amount.", true);
     return;
   }
 
   if (!["local", "international"].includes(withdrawalType)) {
-    showMessage(
-      "withdrawal-message",
-      "Please choose Local Bank or International Bank.",
-      true
-    );
+    showMessage("withdrawal-message", "Please choose Local Bank or International Bank.", true);
     return;
   }
 
@@ -725,11 +562,7 @@ async function submitWithdrawal(event) {
     const localCode = $("withdrawal-local-code").value.trim();
 
     if (!country || !bank || !holder || !account) {
-      showMessage(
-        "withdrawal-message",
-        "Please complete the required local bank details.",
-        true
-      );
+      showMessage("withdrawal-message", "Please complete the required local bank details.", true);
       return;
     }
 
@@ -753,20 +586,12 @@ async function submitWithdrawal(event) {
     const address = $("withdrawal-int-address").value.trim();
 
     if (!country || !bank || !holder || !swift) {
-      showMessage(
-        "withdrawal-message",
-        "Please complete the required international bank details.",
-        true
-      );
+      showMessage("withdrawal-message", "Please complete the required international bank details.", true);
       return;
     }
 
     if (!account && !iban) {
-      showMessage(
-        "withdrawal-message",
-        "Enter an account number or IBAN.",
-        true
-      );
+      showMessage("withdrawal-message", "Enter an account number or IBAN.", true);
       return;
     }
 
@@ -791,47 +616,24 @@ async function submitWithdrawal(event) {
   }
 
   try {
-    const { data, error } = await db.rpc(
-      "customer_submit_withdrawal",
-      {
-        p_amount: amount,
-        p_currency: currency,
-        p_reference: details
-      }
-    );
+    const { data, error } = await db.rpc("customer_submit_withdrawal", {
+      p_amount: amount,
+      p_currency: currency,
+      p_reference: details
+    });
 
     if (error) throw error;
-
-    if (!data) {
-      throw new Error(
-        "The withdrawal request was not confirmed. Please refresh and try again."
-      );
-    }
+    if (!data) throw new Error("The withdrawal request was not confirmed. Please refresh and try again.");
 
     $("withdrawal-form").reset();
-
-    $("withdrawal-type").dispatchEvent(
-      new Event("change")
-    );
-
+    $("withdrawal-type").dispatchEvent(new Event("change"));
     syncCurrencySelectors();
 
-    showMessage(
-      "withdrawal-message",
-      "Your withdrawal request has been submitted"
-    );
-
+    showMessage("withdrawal-message", "Your withdrawal request has been submitted");
     await refreshDashboard();
-
   } catch (error) {
     console.error("Withdrawal submission:", error);
-
-    showMessage(
-      "withdrawal-message",
-      error.message || "Could not submit your withdrawal request.",
-      true
-    );
-
+    showMessage("withdrawal-message", error.message || "Could not submit your withdrawal request.", true);
   } finally {
     if (button) {
       button.disabled = false;
@@ -845,20 +647,16 @@ async function submitWithdrawal(event) {
 async function submitTransfer(event, transferType) {
   event.preventDefault();
 
+  const prefix = transferType === "local" ? "local" : "international";
+
+  if (!requireApproval(`${prefix}-transfer-message`)) return;
+
   const isLocal = transferType === "local";
-  const prefix = isLocal ? "local" : "international";
-
-  if (!requireApprovedCustomer(`${prefix}-transfer-message`)) return;
-
   const amount = Number($(`${prefix}-amount`).value);
   const currency = accountCurrency();
 
   if (!Number.isFinite(amount) || amount <= 0) {
-    showMessage(
-      `${prefix}-transfer-message`,
-      "Enter a valid transfer amount.",
-      true
-    );
+    showMessage(`${prefix}-transfer-message`, "Enter a valid transfer amount.", true);
     return;
   }
 
@@ -876,145 +674,78 @@ async function submitTransfer(event, transferType) {
     recipientName = $("local-recipient-name").value.trim();
     bankName = $("local-bank-name").value.trim();
     accountNumber = $("local-account-number").value.trim();
-
     const bsb = $("local-bsb").value.trim();
-
-    paymentDescription =
-      $("local-description").value.trim();
+    paymentDescription = $("local-description").value.trim();
 
     if (!recipientName || !bankName || !accountNumber || !bsb) {
-      showMessage(
-        "local-transfer-message",
-        "Please complete all required local bank details.",
-        true
-      );
+      showMessage("local-transfer-message", "Please complete all required local bank details.", true);
       return;
     }
 
     recipientCountry = "Australia";
     bankCountry = "Australia";
     recipientReference = `BSB: ${bsb}`;
-
   } else {
-    recipientName =
-      $("international-recipient-name").value.trim();
+    recipientName = $("international-recipient-name").value.trim();
+    recipientCountry = $("international-recipient-country").value.trim();
+    bankName = $("international-bank-name").value.trim();
+    bankCountry = $("international-bank-country").value.trim();
+    accountNumber = $("international-account-number").value.trim();
+    iban = $("international-iban").value.trim();
+    swiftBic = $("international-swift").value.trim();
+    paymentDescription = $("international-description").value.trim();
 
-    recipientCountry =
-      $("international-recipient-country").value.trim();
-
-    bankName =
-      $("international-bank-name").value.trim();
-
-    bankCountry =
-      $("international-bank-country").value.trim();
-
-    accountNumber =
-      $("international-account-number").value.trim();
-
-    iban =
-      $("international-iban").value.trim();
-
-    swiftBic =
-      $("international-swift").value.trim();
-
-    paymentDescription =
-      $("international-description").value.trim();
-
-    if (
-      !recipientName ||
-      !recipientCountry ||
-      !bankName ||
-      !bankCountry ||
-      !swiftBic ||
-      (!accountNumber && !iban)
-    ) {
-      showMessage(
-        "international-transfer-message",
-        "Complete the required details, including an account number or IBAN.",
-        true
-      );
+    if (!recipientName || !recipientCountry || !bankName || !bankCountry ||
+        !swiftBic || (!accountNumber && !iban)) {
+      showMessage("international-transfer-message", "Complete the required details, including an account number or IBAN.", true);
       return;
     }
   }
 
   const button = event.submitter;
-
   if (button) {
     button.disabled = true;
     button.textContent = "Submitting...";
   }
 
   try {
-    const { data: authData, error: authError } =
-      await db.auth.getUser();
-
+    const { data: authData, error: authError } = await db.auth.getUser();
     if (authError) throw authError;
 
-    if (!authData?.user) {
-      throw new Error(
-        "You are not logged in. Please sign in again."
-      );
+    if (!authData?.user || authData.user.id !== currentUser?.id) {
+      throw new Error("Your session has changed. Please sign in again.");
     }
 
-    if (authData.user.id !== currentUser?.id) {
-      throw new Error(
-        "Your session has changed. Please sign in again."
-      );
-    }
-
-    const { data: transferId, error } = await db.rpc(
-      "customer_submit_transfer",
-      {
-        p_recipient_reference: recipientReference,
-        p_amount: amount,
-        p_currency: currency,
-        p_recipient_name: recipientName,
-        p_recipient_country: recipientCountry,
-        p_bank_name: bankName,
-        p_bank_country: bankCountry,
-        p_account_number: accountNumber,
-        p_iban: iban,
-        p_swift_bic: swiftBic,
-        p_payment_description: paymentDescription
-      }
-    );
+    const { data: transferId, error } = await db.rpc("customer_submit_transfer", {
+      p_recipient_reference: recipientReference,
+      p_amount: amount,
+      p_currency: currency,
+      p_recipient_name: recipientName,
+      p_recipient_country: recipientCountry,
+      p_bank_name: bankName,
+      p_bank_country: bankCountry,
+      p_account_number: accountNumber,
+      p_iban: iban,
+      p_swift_bic: swiftBic,
+      p_payment_description: paymentDescription
+    });
 
     if (error) throw error;
+    if (!transferId) throw new Error("The transfer was not confirmed. Please refresh and check your account.");
 
-    if (!transferId) {
-      throw new Error(
-        "The transfer was not confirmed. Please refresh and check your account."
-      );
-    }
-
-    $(
-      isLocal
-        ? "local-transfer-form"
-        : "international-transfer-form"
-    ).reset();
-
+    $(isLocal ? "local-transfer-form" : "international-transfer-form").reset();
     syncCurrencySelectors();
 
-    showMessage(
-      `${prefix}-transfer-message`,
-      "Your transfer request has been submitted."
-    );
+    showMessage(`${prefix}-transfer-message`, "Your transfer request has been submitted.");
 
     await Promise.all([
       loadAccount(),
       loadRequests(),
       loadTransactions()
     ]);
-
   } catch (error) {
     console.error("TRANSFER SUBMISSION FAILED:", error);
-
-    showMessage(
-      `${prefix}-transfer-message`,
-      error.message || "Could not submit your transfer request.",
-      true
-    );
-
+    showMessage(`${prefix}-transfer-message`, error.message || "Could not submit your transfer request.", true);
   } finally {
     if (button) {
       button.disabled = false;
@@ -1031,45 +762,27 @@ async function submitSupport(event) {
   const message = $("support-message").value.trim();
 
   if (!message) {
-    showMessage(
-      "support-feedback",
-      "Please enter a message.",
-      true
-    );
+    showMessage("support-feedback", "Please enter a message.", true);
     return;
   }
 
   const button = event.submitter;
-
   if (button) button.disabled = true;
 
   try {
-    const { error } = await db
-      .from("support_messages")
-      .insert({
-        user_id: currentUser.id,
-        message,
-        status: "Pending"
-      });
+    const { error } = await db.from("support_messages").insert({
+      user_id: currentUser.id,
+      message,
+      status: "Pending"
+    });
 
     if (error) throw error;
 
     $("support-form").reset();
-
-    showMessage(
-      "support-feedback",
-      "Your message has been sent to support."
-    );
-
+    showMessage("support-feedback", "Your message has been sent to support.");
   } catch (error) {
     console.error(error);
-
-    showMessage(
-      "support-feedback",
-      error.message || "Could not send your message.",
-      true
-    );
-
+    showMessage("support-feedback", error.message || "Could not send your message.", true);
   } finally {
     if (button) button.disabled = false;
   }
@@ -1085,18 +798,11 @@ async function startPortal(session) {
 
   const user = session.user;
 
-  // Avoid loading the same user's dashboard twice.
-  if (
-    activePortalUserId === user.id &&
-    portalLoadPromise
-  ) {
+  if (activePortalUserId === user.id && portalLoadPromise) {
     return portalLoadPromise;
   }
 
-  if (
-    activePortalUserId === user.id &&
-    currentUser?.id === user.id
-  ) {
+  if (activePortalUserId === user.id && currentUser?.id === user.id) {
     showDashboard();
     return;
   }
@@ -1116,26 +822,15 @@ async function startPortal(session) {
         loadTransactions(),
         loadRequests()
       ]);
-
     } catch (error) {
-      console.error(
-        "Could not start customer portal:",
-        error
-      );
+      console.error("Could not start customer portal:", error);
 
       activePortalUserId = null;
       currentUser = null;
 
-      showMessage(
-        "login-message",
-        error.message || "Could not load your account.",
-        true
-      );
-
+      showMessage("login-message", error.message || "Could not load your account.", true);
       showLogin();
-
       throw error;
-
     } finally {
       portalLoadPromise = null;
     }
@@ -1154,11 +849,7 @@ async function handleLogin(event) {
   const button = event.submitter;
 
   if (!email || !password) {
-    showMessage(
-      "login-message",
-      "Enter your email address and password.",
-      true
-    );
+    showMessage("login-message", "Enter your email address and password.", true);
     return;
   }
 
@@ -1170,31 +861,17 @@ async function handleLogin(event) {
   showMessage("login-message", "");
 
   try {
-    const { data, error } =
-      await db.auth.signInWithPassword({
-        email,
-        password
-      });
-
+    const { data, error } = await db.auth.signInWithPassword({ email, password });
     if (error) throw error;
 
     if (!data?.session || !data?.user) {
-      throw new Error(
-        "Sign-in did not return a session. Please try again."
-      );
+      throw new Error("Sign-in did not return a session. Please try again.");
     }
 
     await startPortal(data.session);
-
   } catch (error) {
     console.error("LOGIN ERROR:", error);
-
-    showMessage(
-      "login-message",
-      error.message || "Login failed. Check your email and password.",
-      true
-    );
-
+    showMessage("login-message", error.message || "Login failed. Check your email and password.", true);
   } finally {
     if (button) {
       button.disabled = false;
@@ -1220,7 +897,6 @@ async function logout() {
   portalLoadPromise = null;
 
   showLogin();
-
   $("login-form")?.reset();
 }
 
@@ -1229,7 +905,6 @@ async function logout() {
 function setupNavigation() {
   $("menu-toggle")?.addEventListener("click", () => {
     const panel = $("menu-panel");
-
     if (!panel) return;
 
     panel.classList.toggle("hidden");
@@ -1241,22 +916,17 @@ function setupNavigation() {
   });
 
   document.querySelectorAll("[data-section]").forEach((button) => {
-    button.addEventListener("click", () => {
-      navigateTo(button.dataset.section);
-    });
+    button.addEventListener("click", () => navigateTo(button.dataset.section));
   });
 
   document.querySelectorAll("[data-go]").forEach((button) => {
-    button.addEventListener("click", () => {
-      navigateTo(button.dataset.go);
-    });
+    button.addEventListener("click", () => navigateTo(button.dataset.go));
   });
 
   $("menu-logout")?.addEventListener("click", logout);
 
   $("back-button")?.addEventListener("click", () => {
-    const visible =
-      document.querySelector(".dashboard-section:not(.hidden)");
+    const visible = document.querySelector(".dashboard-section:not(.hidden)");
 
     if (visible && visible.id !== "home-section") {
       navigateTo("home");
@@ -1271,13 +941,8 @@ function setupNavigation() {
     const panel = $("menu-panel");
     const toggle = $("menu-toggle");
 
-    if (
-      panel &&
-      toggle &&
-      !panel.classList.contains("hidden") &&
-      !panel.contains(event.target) &&
-      !toggle.contains(event.target)
-    ) {
+    if (panel && toggle && !panel.classList.contains("hidden") &&
+        !panel.contains(event.target) && !toggle.contains(event.target)) {
       panel.classList.add("hidden");
       toggle.setAttribute("aria-expanded", "false");
     }
@@ -1287,20 +952,9 @@ function setupNavigation() {
 // FORM EVENT LISTENERS
 
 function setupForms() {
-  $("login-form")?.addEventListener(
-    "submit",
-    handleLogin
-  );
-
-  $("deposit-form")?.addEventListener(
-    "submit",
-    submitDeposit
-  );
-
-  $("withdrawal-form")?.addEventListener(
-    "submit",
-    submitWithdrawal
-  );
+  $("login-form")?.addEventListener("submit", handleLogin);
+  $("deposit-form")?.addEventListener("submit", submitDeposit);
+  $("withdrawal-form")?.addEventListener("submit", submitWithdrawal);
 
   $("local-transfer-form")?.addEventListener(
     "submit",
@@ -1312,15 +966,8 @@ function setupForms() {
     (event) => submitTransfer(event, "international")
   );
 
-  $("support-form")?.addEventListener(
-    "submit",
-    submitSupport
-  );
-
-  $("refresh-balance")?.addEventListener(
-    "click",
-    refreshDashboard
-  );
+  $("support-form")?.addEventListener("submit", submitSupport);
+  $("refresh-balance")?.addEventListener("click", refreshDashboard);
 
   setupWithdrawalType();
 }
@@ -1330,39 +977,31 @@ function setupForms() {
 function setupAuthListener() {
   if (authSubscription) return;
 
-  const { data } = db.auth.onAuthStateChange(
-    (event, session) => {
-      // Defer portal loading until the auth callback finishes.
-      window.setTimeout(() => {
-        if (event === "SIGNED_OUT") {
-          currentUser = null;
-          customerProfile = null;
-          customerAccount = null;
-          activePortalUserId = null;
-          portalLoadPromise = null;
+  const { data } = db.auth.onAuthStateChange((event, session) => {
+    window.setTimeout(() => {
+      if (event === "SIGNED_OUT") {
+        currentUser = null;
+        customerProfile = null;
+        customerAccount = null;
+        activePortalUserId = null;
+        portalLoadPromise = null;
+        showLogin();
+        return;
+      }
 
-          showLogin();
-          return;
+      if (
+        (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" ||
+          event === "INITIAL_SESSION") &&
+        session?.user
+      ) {
+        if (activePortalUserId !== session.user.id || !currentUser) {
+          startPortal(session).catch((error) => {
+            console.error("Authentication session error:", error);
+          });
         }
-
-        if (
-          (event === "SIGNED_IN" ||
-            event === "TOKEN_REFRESHED" ||
-            event === "INITIAL_SESSION") &&
-          session?.user
-        ) {
-          if (
-            activePortalUserId !== session.user.id ||
-            !currentUser
-          ) {
-            startPortal(session).catch((error) => {
-              console.error("Authentication session error:", error);
-            });
-          }
-        }
-      }, 0);
-    }
-  );
+      }
+    }, 0);
+  });
 
   authSubscription = data.subscription;
 }
@@ -1374,17 +1013,13 @@ async function initializePortal() {
   setupForms();
 
   updateDashboardClock();
-
   window.setInterval(updateDashboardClock, 1000);
 
   showLogin();
-
-  // Listen for authentication changes before checking the saved session.
   setupAuthListener();
 
   try {
     const { data, error } = await db.auth.getSession();
-
     if (error) throw error;
 
     if (data?.session?.user) {
@@ -1392,23 +1027,11 @@ async function initializePortal() {
     } else {
       showLogin();
     }
-
   } catch (error) {
     console.error("Session check failed:", error);
-
-    showMessage(
-      "login-message",
-      "Could not check your login session. Please try signing in.",
-      true
-    );
-
+    showMessage("login-message", "Could not check your login session. Please try signing in.", true);
     showLogin();
   }
 }
 
-// START WHEN PAGE IS READY
-
-document.addEventListener(
-  "DOMContentLoaded",
-  initializePortal
-);
+document.addEventListener("DOMContentLoaded", initializePortal);
