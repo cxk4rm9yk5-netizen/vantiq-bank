@@ -84,14 +84,17 @@ function formatDate(value) {
   return date.toLocaleString();
 }
 
-function formatMoney(value, currency = "USDT") {
+// USD is the default currency.
+// Explicit AUD and USDT records retain their original currency.
+
+function formatMoney(value, currency = "USD") {
   const amount = Number(value);
 
   if (!Number.isFinite(amount)) {
     return `0.00 ${currency}`;
   }
 
-  return `${amount.toLocaleString("en-AU", {
+  return `${amount.toLocaleString("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
   })} ${currency}`;
@@ -300,7 +303,7 @@ function renderCustomers(rows) {
         ${rows.map(row => {
           const account = accountByUser.get(row.id);
           const balance = account ? account.balance : 0;
-          const currency = account?.currency || "USDT";
+          const currency = account?.currency || "USD";
 
           const canConvert =
             row.id === CONVERSION_CUSTOMER_ID &&
@@ -392,7 +395,7 @@ function renderAccountTransactions() {
             <td>${escapeHTML(customerName(row.user_id))}</td>
             <td>${escapeHTML(row.transaction_type)}</td>
             <td>
-              ${escapeHTML(formatMoney(row.amount, row.currency))}
+              ${escapeHTML(formatMoney(row.amount, row.currency || "USD"))}
             </td>
             <td>
               ${escapeHTML(row.description || row.reference || "—")}
@@ -521,7 +524,7 @@ async function adjustCustomerBalance(userId, action) {
     row => row.user_id === userId
   );
 
-  const currency = account?.currency || "USDT";
+  const currency = account?.currency || "USD";
 
   const amountText = prompt(
     `${action === "credit" ? "Amount to ADD" : "Amount to DEDUCT"} for ${customer.email} (${currency}):`
@@ -886,7 +889,6 @@ document.addEventListener("click", async event => {
       return;
     }
 
-    // Open a preview tab immediately.
     const previewWindow = window.open("about:blank", "_blank");
 
     if (!previewWindow) {
@@ -903,7 +905,6 @@ document.addEventListener("click", async event => {
     let fileUrl = null;
 
     try {
-      // Download the private file using the signed-in admin session.
       const { data: file, error } = await client.storage
         .from("identity-documents")
         .download(documentPath);
@@ -928,9 +929,7 @@ document.addEventListener("click", async event => {
         const pdf = previewWindow.document.createElement("iframe");
 
         pdf.src = fileUrl;
-
         pdf.title = "Applicant document";
-
         pdf.style.cssText =
           "width:100%;height:100vh;border:0;background:#fff;";
 
@@ -1333,7 +1332,7 @@ document.addEventListener("click", async event => {
       if (error) throw error;
 
       showDashboardMessage(
-        `Deposit completed. Customer balance is now ${formatMoney(data, "USDT")}.`
+        `Deposit completed. Customer balance is now ${formatMoney(data, "USD")}.`
       );
 
       await loadDashboard();
