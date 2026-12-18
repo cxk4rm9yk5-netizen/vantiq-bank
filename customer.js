@@ -295,29 +295,43 @@ async function loadTransactions() {
     if (transactionResult.error) throw transactionResult.error;
     if (transferResult.error) throw transferResult.error;
 
+    // SHOW SIMPLE DEPOSIT AND WITHDRAWAL DESCRIPTIONS
     const transactionRows = (transactionResult.data || []).map((item) => {
-      const rawDescription = [
-        item.description || "",
-        item.reference || ""
-      ].join(" ").trim();
+      const type = String(
+        item.transaction_type || "Transaction"
+      ).trim().toLowerCase();
 
-      let description = rawDescription || "Account transaction";
+      let description = "Transaction";
 
-      // CHANGE ANY RESERVED TRANSACTION DESCRIPTION TO PENDING
-      if (/reserved/i.test(description)) {
-        description = "Pending";
+      if (type === "debit") {
+        description = "Withdrawal";
+      } else if (type === "credit") {
+        description = "Deposit";
+      } else {
+        const rawDescription = [
+          item.description || "",
+          item.reference || ""
+        ].join(" ").trim();
+
+        description = /reserved/i.test(rawDescription)
+          ? "Pending"
+          : "Transaction";
       }
 
       return {
         date: item.created_at,
-        type: item.transaction_type || "Transaction",
+        type,
         description,
         amount: item.amount
       };
     });
 
+    // BANK TRANSFER STATUS
+
     const transferRows = (transferResult.data || []).map((item) => {
-      const status = String(item.status || "pending").trim().toLowerCase();
+      const status = String(item.status || "pending")
+        .trim()
+        .toLowerCase();
 
       let displayStatus = status.charAt(0).toUpperCase() + status.slice(1);
 
