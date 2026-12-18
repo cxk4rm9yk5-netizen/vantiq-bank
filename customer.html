@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -521,9 +521,7 @@
             <div class="field">
               <label for="deposit-currency">Currency</label>
               <select id="deposit-currency" required>
-                <option value="USDT">USDT</option>
-                <option value="AUD">AUD</option>
-                <option value="USD">USD</option>
+                <option value="USD" selected>USD</option>
               </select>
             </div>
 
@@ -624,8 +622,7 @@
             <div class="field">
               <label for="withdrawal-currency">Currency</label>
               <select id="withdrawal-currency" required>
-                <option value="AUD">AUD</option>
-                <option value="USDT">USDT</option>
+                <option value="USD" selected>USD</option>
               </select>
             </div>
           </div>
@@ -637,7 +634,7 @@
 
       <section id="local-transfer-section" class="section dashboard-section hidden">
         <h2>Local Bank Transfer</h2>
-        <p class="section-intro">For transfers to banks in Australia only.</p>
+        <p class="section-intro">For transfers to banks in your own country.</p>
 
         <form id="local-transfer-form">
           <div class="form-grid">
@@ -646,7 +643,7 @@
               <input id="local-recipient-name" type="text" maxlength="150" required>
             </div>
             <div class="field">
-              <label for="local-bank-name">Australian bank name</label>
+              <label for="local-bank-name">Bank name</label>
               <input id="local-bank-name" type="text" maxlength="150" required>
             </div>
             <div class="field">
@@ -654,8 +651,12 @@
               <input id="local-account-number" type="text" maxlength="50" required>
             </div>
             <div class="field">
-              <label for="local-bsb">BSB number</label>
-              <input id="local-bsb" type="text" maxlength="20" required>
+              <label for="local-country">Your registered country</label>
+              <input id="local-country" type="text" maxlength="100" placeholder="Enter your country" required>
+            </div>
+            <div class="field">
+              <label for="local-bank-code">Local bank code (if applicable)</label>
+              <input id="local-bank-code" type="text" maxlength="40" placeholder="Routing number, sort code, BSB, etc.">
             </div>
             <div class="field">
               <label for="local-amount">Amount</label>
@@ -664,8 +665,7 @@
             <div class="field">
               <label for="local-currency">Currency</label>
               <select id="local-currency" required>
-                <option value="AUD">AUD</option>
-                <option value="USDT">USDT</option>
+                <option value="USD" selected>USD</option>
               </select>
             </div>
             <div class="field wide">
@@ -681,7 +681,7 @@
 
       <section id="international-transfer-section" class="section dashboard-section hidden">
         <h2>International Bank Transfer</h2>
-        <p class="section-intro">For transfers to banks outside Australia.</p>
+        <p class="section-intro">For transfers to banks in other countries worldwide, including the USA, Canada and Australia.</p>
 
         <form id="international-transfer-form">
           <div class="form-grid">
@@ -720,9 +720,7 @@
             <div class="field">
               <label for="international-currency">Currency</label>
               <select id="international-currency" required>
-                <option value="USDT">USDT</option>
-                <option value="USD">USD</option>
-                <option value="AUD">AUD</option>
+                <option value="USD" selected>USD</option>
               </select>
             </div>
             <div class="field wide">
@@ -788,7 +786,7 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="customer.js?v=20261216-2"></script>
+  <script src="customer.js?v=20261218-1"></script>
 
   <script>
     document.addEventListener("DOMContentLoaded", function () {
