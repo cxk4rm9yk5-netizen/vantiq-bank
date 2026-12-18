@@ -296,13 +296,15 @@ async function loadTransactions() {
     if (transferResult.error) throw transferResult.error;
 
     const transactionRows = (transactionResult.data || []).map((item) => {
-      let description = item.description || item.reference || "Account transaction";
+      const rawDescription = [
+        item.description || "",
+        item.reference || ""
+      ].join(" ").trim();
 
-      // DISPLAY RESERVED TRANSFERS AND WITHDRAWALS AS PENDING
-      if (
-        /bank transfer reserved/i.test(description) ||
-        /^withdrawal reserved$/i.test(description)
-      ) {
+      let description = rawDescription || "Account transaction";
+
+      // CHANGE ANY RESERVED TRANSACTION DESCRIPTION TO PENDING
+      if (/reserved/i.test(description)) {
         description = "Pending";
       }
 
@@ -315,9 +317,17 @@ async function loadTransactions() {
     });
 
     const transferRows = (transferResult.data || []).map((item) => {
-      const status = String(item.status || "pending").toLowerCase();
+      const status = String(item.status || "pending").trim().toLowerCase();
+
       let displayStatus = status.charAt(0).toUpperCase() + status.slice(1);
-      if (status === "approved") displayStatus = "Completed";
+
+      if (status === "approved") {
+        displayStatus = "Completed";
+      }
+
+      if (status === "reserved") {
+        displayStatus = "Pending";
+      }
 
       return {
         date: item.created_at,
@@ -407,7 +417,9 @@ async function loadRequests() {
 
   body.innerHTML = allRequests.map((request) => {
     let status = String(request.status || "Pending").toLowerCase();
+
     if (status === "approved") status = "completed";
+    if (status === "reserved") status = "pending";
 
     const statusClass =
       ["completed", "rejected"].includes(status) ? status : "";
