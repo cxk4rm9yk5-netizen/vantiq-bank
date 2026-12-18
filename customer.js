@@ -297,7 +297,14 @@ async function loadTransactions() {
 
     const transactionRows = (transactionResult.data || []).map((item) => {
       let description = item.description || item.reference || "Account transaction";
-      if (description === "Withdrawal reserved") description = "Pending";
+
+      // DISPLAY RESERVED TRANSFERS AND WITHDRAWALS AS PENDING
+      if (
+        /bank transfer reserved/i.test(description) ||
+        /^withdrawal reserved$/i.test(description)
+      ) {
+        description = "Pending";
+      }
 
       return {
         date: item.created_at,
