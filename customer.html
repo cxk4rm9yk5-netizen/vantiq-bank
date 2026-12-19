@@ -347,6 +347,168 @@
     .profile-item small { color: var(--muted); display: block; margin-bottom: 5px; }
     .profile-item strong { overflow-wrap: anywhere; }
 
+    /* Clickable transaction rows */
+    #transaction-list tr[data-transaction],
+    #full-transaction-list tr[data-transaction] {
+      cursor: pointer;
+      transition: background .15s ease;
+    }
+
+    #transaction-list tr[data-transaction]:hover,
+    #full-transaction-list tr[data-transaction]:hover {
+      background: #edf4ff;
+    }
+
+    #transaction-list tr[data-transaction]:focus,
+    #full-transaction-list tr[data-transaction]:focus {
+      outline: 2px solid var(--blue);
+      outline-offset: -2px;
+    }
+
+    /* Transaction receipt */
+    .receipt-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: rgba(4, 18, 42, .72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      overflow-y: auto;
+    }
+
+    .receipt-overlay.open { display: flex; }
+
+    .receipt-card {
+      background: #fff;
+      width: 100%;
+      max-width: 490px;
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 24px 70px #00142e55;
+      margin: auto;
+    }
+
+    .receipt-header {
+      background: linear-gradient(120deg, #071b3b, #145bb9);
+      color: white;
+      text-align: center;
+      padding: 25px 22px;
+    }
+
+    .receipt-brand {
+      font-weight: 800;
+      letter-spacing: 2px;
+      font-size: 19px;
+    }
+
+    .receipt-brand span { color: var(--gold); }
+
+    .receipt-icon {
+      width: 55px;
+      height: 55px;
+      border-radius: 50%;
+      background: #ffffff20;
+      border: 1px solid #ffffff65;
+      display: grid;
+      place-items: center;
+      margin: 18px auto 10px;
+      font-size: 27px;
+    }
+
+    .receipt-header h2 {
+      margin: 8px 0 5px;
+      font-size: 21px;
+    }
+
+    .receipt-header p {
+      margin: 0;
+      color: #d9e7ff;
+      font-size: 13px;
+    }
+
+    .receipt-amount {
+      font-size: 32px;
+      font-weight: 800;
+      margin-top: 13px;
+      overflow-wrap: anywhere;
+    }
+
+    .receipt-body { padding: 22px; }
+
+    .receipt-status {
+      display: inline-block;
+      border-radius: 20px;
+      padding: 7px 13px;
+      font-size: 12px;
+      font-weight: 800;
+      background: #fff4d8;
+      color: #94620b;
+      text-transform: uppercase;
+    }
+
+    .receipt-status.completed,
+    .receipt-status.approved,
+    .receipt-status.success {
+      background: #e5f7ee;
+      color: #147348;
+    }
+
+    .receipt-status.rejected,
+    .receipt-status.failed,
+    .receipt-status.cancelled {
+      background: #ffebeb;
+      color: #b32d38;
+    }
+
+    .receipt-status-wrap {
+      text-align: center;
+      margin-bottom: 18px;
+    }
+
+    .receipt-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 15px;
+      padding: 11px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    .receipt-row:last-child { border-bottom: 0; }
+
+    .receipt-row span {
+      color: var(--muted);
+      flex: 0 0 40%;
+    }
+
+    .receipt-row strong {
+      color: var(--text);
+      text-align: right;
+      overflow-wrap: anywhere;
+      flex: 1;
+    }
+
+    .receipt-note {
+      background: #f5f8fd;
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 15px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .receipt-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .receipt-actions button { flex: 1; }
+
     @media (max-width: 700px) {
       .topbar { padding: 11px 13px; }
       .topbar .brand { font-size: 17px; }
@@ -359,6 +521,8 @@
       .form-grid .wide { grid-column: auto; }
       .balance-card { padding: 21px; }
       .section { padding: 18px; }
+      .receipt-body { padding: 17px; }
+      .receipt-amount { font-size: 27px; }
     }
   </style>
 </head>
@@ -469,7 +633,7 @@
 
         <section class="section">
           <h2>Transaction History</h2>
-          <p class="section-intro">Your latest account transactions and bank transfer activity.</p>
+          <p class="section-intro">Your latest account transactions and bank transfer activity. Select a transaction to view its receipt.</p>
 
           <div class="table-wrap">
             <table>
@@ -735,7 +899,7 @@
 
       <section id="history-section" class="section dashboard-section hidden">
         <h2>Full Transaction History</h2>
-        <p class="section-intro">Your complete recorded account transactions.</p>
+        <p class="section-intro">Your complete recorded account transactions. Select a transaction to view its receipt.</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -784,6 +948,86 @@
     </main>
   </div>
 
+  <!-- Transaction receipt popup -->
+  <div id="transaction-receipt" class="receipt-overlay"
+       role="dialog" aria-modal="true" aria-labelledby="receipt-title">
+    <div class="receipt-card">
+      <div class="receipt-header">
+        <div class="receipt-brand">VANTIQ <span>BANK</span></div>
+        <div class="receipt-icon" id="receipt-icon">▤</div>
+        <h2 id="receipt-title">Transaction Receipt</h2>
+        <p id="receipt-subtitle">Transaction details</p>
+        <div id="receipt-amount" class="receipt-amount">$0.00 USD</div>
+      </div>
+
+      <div class="receipt-body">
+        <div class="receipt-status-wrap">
+          <span id="receipt-status" class="receipt-status">Pending</span>
+        </div>
+
+        <div id="receipt-details">
+          <div class="receipt-row">
+            <span>Transaction type</span>
+            <strong id="receipt-type">—</strong>
+          </div>
+          <div class="receipt-row">
+            <span>Description</span>
+            <strong id="receipt-description">—</strong>
+          </div>
+          <div class="receipt-row">
+            <span>Date</span>
+            <strong id="receipt-date">—</strong>
+          </div>
+          <div class="receipt-row">
+            <span>Transaction reference</span>
+            <strong id="receipt-reference">—</strong>
+          </div>
+          <div class="receipt-row">
+            <span>Recipient</span>
+            <strong id="receipt-recipient">—</strong>
+          </div>
+          <div class="receipt-row">
+            <span>Recipient country</span>
+            <strong id="receipt-country">—</strong>
+          </div>
+          <div class="receipt-row">
+            <span>Bank name</span>
+            <strong id="receipt-bank">—</strong>
+          </div>
+          <div class="receipt-row">
+            <span>Bank country</span>
+            <strong id="receipt-bank-country">—</strong>
+          </div>
+          <div class="receipt-row">
+            <span>Account number</span>
+            <strong id="receipt-account">—</strong>
+          </div>
+          <div class="receipt-row">
+            <span>IBAN</span>
+            <strong id="receipt-iban">—</strong>
+          </div>
+          <div class="receipt-row">
+            <span>SWIFT / BIC</span>
+            <strong id="receipt-swift">—</strong>
+          </div>
+          <div class="receipt-row">
+            <span>Payment description</span>
+            <strong id="receipt-payment-description">—</strong>
+          </div>
+        </div>
+
+        <div class="receipt-note">
+          This receipt displays the transaction information and status recorded by VANTIQ Bank. A submitted or approved request does not by itself confirm that funds have been delivered to the recipient.
+        </div>
+
+        <div class="receipt-actions">
+          <button type="button" class="secondary-btn" id="receipt-close">Close</button>
+          <button type="button" class="primary-btn" id="receipt-print">Print Receipt</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="customer.js?v=20261218-3"></script>
 
@@ -793,33 +1037,177 @@
       const localFields = document.getElementById("withdrawal-local-fields");
       const internationalFields = document.getElementById("withdrawal-international-fields");
 
-      if (!typeSelect || !localFields || !internationalFields) return;
+      if (typeSelect && localFields && internationalFields) {
+        const localInputs = localFields.querySelectorAll("input");
+        const internationalInputs = internationalFields.querySelectorAll("input");
 
-      const localInputs = localFields.querySelectorAll("input");
-      const internationalInputs = internationalFields.querySelectorAll("input");
+        function updateWithdrawalFields() {
+          const type = typeSelect.value;
 
-      function updateWithdrawalFields() {
-        const type = typeSelect.value;
+          localFields.classList.toggle("hidden", type !== "local");
+          internationalFields.classList.toggle("hidden", type !== "international");
 
-        localFields.classList.toggle("hidden", type !== "local");
-        internationalFields.classList.toggle("hidden", type !== "international");
+          localInputs.forEach(input => {
+            input.required = type === "local";
+          });
 
-        localInputs.forEach(input => {
-          input.required = type === "local";
-        });
+          internationalInputs.forEach(input => {
+            input.required = type === "international" &&
+              ["withdrawal-int-country", "withdrawal-int-bank",
+               "withdrawal-int-holder", "withdrawal-int-swift"].includes(input.id);
+          });
 
-        internationalInputs.forEach(input => {
-          input.required = type === "international" &&
-            ["withdrawal-int-country", "withdrawal-int-bank",
-             "withdrawal-int-holder", "withdrawal-int-swift"].includes(input.id);
-        });
+          document.getElementById("withdrawal-int-account").required = false;
+          document.getElementById("withdrawal-int-iban").required = false;
+        }
 
-        document.getElementById("withdrawal-int-account").required = false;
-        document.getElementById("withdrawal-int-iban").required = false;
+        typeSelect.addEventListener("change", updateWithdrawalFields);
+        updateWithdrawalFields();
       }
 
-      typeSelect.addEventListener("change", updateWithdrawalFields);
-      updateWithdrawalFields();
+      /* Receipt helpers */
+      const receipt = document.getElementById("transaction-receipt");
+
+      function receiptValue(value) {
+        if (value === null || value === undefined || value === "") return "—";
+        return String(value);
+      }
+
+      function setReceiptField(id, value) {
+        const element = document.getElementById(id);
+        if (element) element.textContent = receiptValue(value);
+      }
+
+      function formatReceiptAmount(value, currency) {
+        const amount = Number(value);
+        if (!Number.isFinite(amount)) {
+          return receiptValue(value);
+        }
+
+        const code = currency || "USD";
+
+        try {
+          return new Intl.NumberFormat("en-US", {
+            style: "currency",
+            currency: code
+          }).format(amount);
+        } catch {
+          return amount.toFixed(2) + " " + code;
+        }
+      }
+
+      function openReceipt(data) {
+        if (!data || !receipt) return;
+
+        const status = receiptValue(
+          data.status || data.transaction_status || "Pending"
+        );
+
+        const normalizedStatus = status.toLowerCase();
+        const statusElement = document.getElementById("receipt-status");
+
+        statusElement.textContent = status;
+        statusElement.className = "receipt-status";
+
+        if (["completed", "approved", "success", "successful"].includes(normalizedStatus)) {
+          statusElement.classList.add("success");
+        } else if (["rejected", "failed", "cancelled"].includes(normalizedStatus)) {
+          statusElement.classList.add(normalizedStatus);
+        }
+
+        const type = data.type || data.transaction_type || "Transaction";
+        const amount = data.amount;
+        const currency = data.currency || "USD";
+
+        setReceiptField("receipt-type", type);
+        setReceiptField("receipt-description", data.description || data.reference);
+        setReceiptField("receipt-date", data.date || data.created_at);
+        setReceiptField("receipt-reference",
+          data.transaction_id || data.id || data.reference || data.transaction_reference);
+        setReceiptField("receipt-recipient",
+          data.recipient_name || data.recipient || data.account_holder);
+        setReceiptField("receipt-country",
+          data.recipient_country || data.country);
+        setReceiptField("receipt-bank", data.bank_name || data.bank);
+        setReceiptField("receipt-bank-country", data.bank_country);
+        setReceiptField("receipt-account", data.account_number);
+        setReceiptField("receipt-iban", data.iban);
+        setReceiptField("receipt-swift", data.swift_bic || data.swift || data.bic);
+        setReceiptField("receipt-payment-description",
+          data.payment_description || data.description);
+
+        document.getElementById("receipt-amount").textContent =
+          formatReceiptAmount(amount, currency);
+
+        document.getElementById("receipt-subtitle").textContent =
+          "Recorded transaction details";
+
+        document.getElementById("receipt-icon").textContent =
+          normalizedStatus === "completed" || normalizedStatus === "success"
+            ? "✓"
+            : normalizedStatus === "rejected" || normalizedStatus === "failed"
+              ? "!"
+              : "▤";
+
+        receipt.classList.add("open");
+        document.body.style.overflow = "hidden";
+        document.getElementById("receipt-close").focus();
+      }
+
+      function closeReceipt() {
+        receipt.classList.remove("open");
+        document.body.style.overflow = "";
+      }
+
+      document.getElementById("receipt-close").addEventListener("click", closeReceipt);
+
+      document.getElementById("receipt-print").addEventListener("click", function () {
+        window.print();
+      });
+
+      receipt.addEventListener("click", function (event) {
+        if (event.target === receipt) closeReceipt();
+      });
+
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && receipt.classList.contains("open")) {
+          closeReceipt();
+        }
+      });
+
+      /*
+        customer.js can open a receipt by dispatching:
+        document.dispatchEvent(new CustomEvent("vantiq:show-receipt", {
+          detail: transactionObject
+        }));
+      */
+      document.addEventListener("vantiq:show-receipt", function (event) {
+        openReceipt(event.detail);
+      });
+
+      /*
+        Also support transaction rows that customer.js marks with
+        data-transaction and stores their receipt data in data-receipt.
+      */
+      document.addEventListener("click", function (event) {
+        const row = event.target.closest(
+          "#transaction-list tr[data-transaction], #full-transaction-list tr[data-transaction]"
+        );
+
+        if (!row) return;
+
+        let data = row._receiptData || null;
+
+        if (!data && row.dataset.receipt) {
+          try {
+            data = JSON.parse(row.dataset.receipt);
+          } catch (error) {
+            console.error("Unable to read transaction receipt data.", error);
+          }
+        }
+
+        if (data) openReceipt(data);
+      });
     });
   </script>
 
@@ -892,6 +1280,26 @@
       });
     });
   </script>
+
+  <style>
+    @media print {
+      body * { visibility: hidden !important; }
+      #transaction-receipt,
+      #transaction-receipt * { visibility: visible !important; }
+      #transaction-receipt {
+        display: flex !important;
+        position: absolute;
+        inset: 0;
+        background: white;
+        padding: 0;
+      }
+      .receipt-card {
+        box-shadow: none;
+        max-width: 100%;
+      }
+      .receipt-actions { display: none !important; }
+    }
+  </style>
 
 </body>
 </html>
