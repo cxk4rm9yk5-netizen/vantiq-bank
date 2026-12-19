@@ -1,4 +1,3 @@
-
 // VANTIQ BANK - CUSTOMER DASHBOARD
 
 const SUPABASE_URL = "https://xxwwhzsrmzdtigzsdfma.supabase.co";
@@ -22,6 +21,7 @@ let customerAccount = null;
 let portalLoadPromise = null;
 let activePortalUserId = null;
 let authSubscription = null;
+let customerHistoryRows = [];
 
 const $ = (id) => document.getElementById(id);
 
@@ -69,6 +69,380 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
 }
 
+// CLICKABLE TRANSACTION RECEIPTS
+
+function ensureReceiptStyles() {
+  if ($("transaction-receipt-styles")) return;
+
+  const style = document.createElement("style");
+  style.id = "transaction-receipt-styles";
+  style.textContent = `
+    .history-clickable-row {
+      cursor: pointer;
+    }
+
+    .history-clickable-row:hover {
+      background: rgba(20, 145, 110, .08);
+    }
+
+    .history-clickable-row:focus {
+      outline: 2px solid #159b76;
+      outline-offset: -2px;
+    }
+
+    #transaction-receipt-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(10, 18, 35, .72);
+      overflow-y: auto;
+    }
+
+    #transaction-receipt-modal.hidden {
+      display: none;
+    }
+
+    .transaction-receipt-card {
+      width: min(100%, 520px);
+      max-height: 92vh;
+      overflow-y: auto;
+      background: #fff;
+      color: #253047;
+      border-radius: 16px;
+      padding: 28px 24px;
+      box-shadow: 0 18px 60px rgba(0,0,0,.25);
+      text-align: center;
+      position: relative;
+    }
+
+    .transaction-receipt-close {
+      position: absolute;
+      top: 10px;
+      right: 14px;
+      border: 0;
+      background: transparent;
+      color: #5b6475;
+      font-size: 28px;
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    .transaction-receipt-mark {
+      width: 66px;
+      height: 66px;
+      margin: 8px auto 14px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 38px;
+      font-weight: 700;
+    }
+
+    .transaction-receipt-mark.completed {
+      color: #159b58;
+      background: #e8f8ef;
+    }
+
+    .transaction-receipt-mark.pending {
+      color: #b7791f;
+      background: #fff6df;
+    }
+
+    .transaction-receipt-mark.rejected {
+      color: #c23b47;
+      background: #fdecef;
+    }
+
+    .transaction-receipt-status {
+      font-size: 26px;
+      font-weight: 750;
+      margin: 4px 0 8px;
+    }
+
+    .transaction-receipt-subtitle {
+      color: #667085;
+      margin: 0 0 20px;
+    }
+
+    .transaction-receipt-amount {
+      font-size: clamp(27px, 7vw, 38px);
+      font-weight: 800;
+      margin: 16px 0;
+      overflow-wrap: anywhere;
+    }
+
+    .transaction-receipt-rule {
+      border: 0;
+      border-top: 1px solid #e5e7eb;
+      margin: 22px 0 12px;
+    }
+
+    .transaction-receipt-details {
+      text-align: left;
+    }
+
+    .transaction-receipt-line {
+      display: flex;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 10px 0;
+      border-bottom: 1px solid #edf0f3;
+      font-size: 14px;
+    }
+
+    .transaction-receipt-line span:first-child {
+      color: #667085;
+      flex: 0 0 40%;
+    }
+
+    .transaction-receipt-line strong {
+      text-align: right;
+      overflow-wrap: anywhere;
+    }
+
+    .transaction-receipt-footer {
+      color: #667085;
+      font-size: 12px;
+      margin-top: 18px;
+    }
+
+    .transaction-receipt-button {
+      border: 0;
+      border-radius: 28px;
+      padding: 13px 28px;
+      margin-top: 22px;
+      background: #17213d;
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    @media (max-width: 420px) {
+      .transaction-receipt-card {
+        padding: 26px 16px 20px;
+      }
+
+      .transaction-receipt-line {
+        font-size: 13px;
+        gap: 10px;
+      }
+    }
+  `;
+
+  document.head.appendChild(style);
+}
+
+function ensureReceiptModal() {
+  ensureReceiptStyles();
+
+  if ($("transaction-receipt-modal")) return;
+
+  const modal = document.createElement("div");
+  modal.id = "transaction-receipt-modal";
+  modal.className = "hidden";
+  modal.setAttribute("aria-hidden", "true");
+
+  modal.innerHTML = `
+    <section class="transaction-receipt-card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="transaction-receipt-heading">
+
+      <button type="button"
+        class="transaction-receipt-close"
+        id="transaction-receipt-close"
+        aria-label="Close receipt">&times;</button>
+
+      <div id="transaction-receipt-content"></div>
+
+      <button type="button"
+        class="transaction-receipt-button"
+        id="transaction-receipt-done">
+        Close receipt
+      </button>
+    </section>
+  `;
+
+  document.body.appendChild(modal);
+
+  modal.addEventListener("click", (event) => {
+    if (event.target === modal) {
+      closeTransactionReceipt();
+    }
+  });
+
+  $("transaction-receipt-close").addEventListener(
+    "click",
+    closeTransactionReceipt
+  );
+
+  $("transaction-receipt-done").addEventListener(
+    "click",
+    closeTransactionReceipt
+  );
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      closeTransactionReceipt();
+    }
+  });
+}
+
+function closeTransactionReceipt() {
+  const modal = $("transaction-receipt-modal");
+
+  if (!modal) return;
+
+  modal.classList.add("hidden");
+  modal.setAttribute("aria-hidden", "true");
+}
+
+function openTransactionReceipt(item) {
+  ensureReceiptModal();
+
+  const status = String(item.status || "completed").toLowerCase();
+
+  const isCompleted = [
+    "completed",
+    "approved",
+    "success",
+    "successful"
+  ].includes(status);
+
+  const isRejected = [
+    "rejected",
+    "failed",
+    "cancelled",
+    "canceled"
+  ].includes(status);
+
+  const displayStatus = isCompleted
+    ? "Success!"
+    : isRejected
+      ? "Rejected"
+      : "Pending";
+
+  const statusClass = isCompleted
+    ? "completed"
+    : isRejected
+      ? "rejected"
+      : "pending";
+
+  const mark = isCompleted ? "✓" : isRejected ? "×" : "…";
+
+  const details = [
+    ["Transaction type", item.type],
+    ["Description", item.description],
+    ["Date", formatDate(item.date)],
+    ["Transaction ID", item.transactionId || "Not available"],
+    ["Recipient", item.recipientName],
+    ["Recipient country", item.recipientCountry],
+    ["Bank name", item.bankName],
+    ["Bank country", item.bankCountry],
+    ["Account number", item.accountNumber],
+    ["IBAN", item.iban],
+    ["SWIFT/BIC", item.swiftBic],
+    ["Payment description", item.paymentDescription]
+  ].filter((entry) =>
+    entry[1] !== undefined &&
+    entry[1] !== null &&
+    String(entry[1]).trim() !== ""
+  );
+
+  const detailHtml = details.map(([label, value]) => `
+    <div class="transaction-receipt-line">
+      <span>${escapeHtml(label)}</span>
+      <strong>${escapeHtml(value)}</strong>
+    </div>
+  `).join("");
+
+  $("transaction-receipt-content").innerHTML = `
+    <div class="transaction-receipt-mark ${statusClass}">
+      ${mark}
+    </div>
+
+    <h2 id="transaction-receipt-heading"
+      class="transaction-receipt-status">
+      ${escapeHtml(displayStatus)}
+    </h2>
+
+    <p class="transaction-receipt-subtitle">
+      ${
+        isCompleted
+          ? "Transaction complete"
+          : isRejected
+            ? "Transaction rejected"
+            : "Transaction awaiting processing"
+      }
+    </p>
+
+    <div class="transaction-receipt-amount">
+      ${escapeHtml(formatAmount(item.amount))}
+    </div>
+
+    <hr class="transaction-receipt-rule">
+
+    <div class="transaction-receipt-details">
+      ${detailHtml}
+    </div>
+
+    <p class="transaction-receipt-footer">
+      This receipt shows the status recorded in your VANTIQ Bank account.
+    </p>
+  `;
+
+  const modal = $("transaction-receipt-modal");
+
+  modal.classList.remove("hidden");
+  modal.setAttribute("aria-hidden", "false");
+
+  $("transaction-receipt-close").focus();
+}
+
+function setupTransactionHistoryClicks() {
+  ["transaction-list", "full-transaction-list"].forEach((id) => {
+    const body = $(id);
+
+    if (!body || body.dataset.receiptClickReady === "true") {
+      return;
+    }
+
+    body.dataset.receiptClickReady = "true";
+
+    body.addEventListener("click", (event) => {
+      const row = event.target.closest("tr[data-history-index]");
+
+      if (!row) return;
+
+      const item = customerHistoryRows[
+        Number(row.dataset.historyIndex)
+      ];
+
+      if (item) openTransactionReceipt(item);
+    });
+
+    body.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+
+      const row = event.target.closest("tr[data-history-index]");
+
+      if (!row) return;
+
+      event.preventDefault();
+
+      const item = customerHistoryRows[
+        Number(row.dataset.historyIndex)
+      ];
+
+      if (item) openTransactionReceipt(item);
+    });
+  });
+}
+
 function syncCurrencySelectors() {
   [
     "deposit-currency",
@@ -77,6 +451,7 @@ function syncCurrencySelectors() {
     "international-currency"
   ].forEach((id) => {
     const element = $(id);
+
     if (!element) return;
 
     element.innerHTML = '<option value="USD">USD</option>';
@@ -114,6 +489,7 @@ function updateDashboardClock() {
   const hour = now.getHours();
 
   let greeting = "Good evening";
+
   if (hour < 12) greeting = "Good morning";
   else if (hour < 18) greeting = "Good afternoon";
 
@@ -157,6 +533,7 @@ function navigateTo(sectionName) {
   });
 
   const target = $(`${sectionName}-section`);
+
   if (target) target.classList.remove("hidden");
 
   $("menu-panel")?.classList.add("hidden");
@@ -231,12 +608,23 @@ async function loadAccount() {
   customerAccount = data;
 
   if (!data) {
-    if ($("balance-amount")) $("balance-amount").textContent = "Account not set up";
-    if ($("account-number")) $("account-number").textContent = "Not available";
-    if ($("balance-updated")) {
-      $("balance-updated").textContent = "Please contact customer support.";
+    if ($("balance-amount")) {
+      $("balance-amount").textContent = "Account not set up";
     }
-    if ($("profile-currency")) $("profile-currency").textContent = "—";
+
+    if ($("account-number")) {
+      $("account-number").textContent = "Not available";
+    }
+
+    if ($("balance-updated")) {
+      $("balance-updated").textContent =
+        "Please contact customer support.";
+    }
+
+    if ($("profile-currency")) {
+      $("profile-currency").textContent = "—";
+    }
+
     return;
   }
 
@@ -254,7 +642,8 @@ async function loadAccount() {
   }
 
   if ($("account-number")) {
-    $("account-number").textContent = data.account_number || "Not available";
+    $("account-number").textContent =
+      data.account_number || "Not available";
   }
 
   syncCurrencySelectors();
@@ -264,7 +653,10 @@ async function loadAccount() {
 
 async function loadTransactions() {
   const body = $("transaction-list");
+
   if (!body || !currentUser) return;
+
+  setupTransactionHistoryClicks();
 
   if (!isApprovedCustomer()) {
     body.innerHTML =
@@ -274,19 +666,21 @@ async function loadTransactions() {
       $("full-transaction-list").innerHTML =
         `<tr><td colspan="4">Transactions will be available after approval.</td></tr>`;
     }
+
+    customerHistoryRows = [];
     return;
   }
 
   try {
     const [transactionResult, transferResult] = await Promise.all([
       db.from("account_transactions")
-        .select("transaction_type, amount, currency, description, reference, created_at")
+        .select("id, transaction_type, amount, currency, description, reference, created_at")
         .eq("user_id", currentUser.id)
         .order("created_at", { ascending: false })
         .limit(50),
 
       db.from("transfer_requests")
-        .select("id, amount, currency, status, created_at")
+        .select("id, amount, currency, status, created_at, recipient_name, recipient_country, bank_name, bank_country, account_number, iban, swift_bic, payment_description, recipient_reference")
         .eq("sender_id", currentUser.id)
         .order("created_at", { ascending: false })
         .limit(50)
@@ -295,73 +689,102 @@ async function loadTransactions() {
     if (transactionResult.error) throw transactionResult.error;
     if (transferResult.error) throw transferResult.error;
 
-    // SHOW SIMPLE DEPOSIT AND WITHDRAWAL DESCRIPTIONS
+    // ACCOUNT TRANSACTIONS
+
     const transactionRows = (transactionResult.data || []).map((item) => {
-      const type = String(
-        item.transaction_type || "Transaction"
-      ).trim().toLowerCase();
+      const type = String(item.transaction_type || "Transaction")
+        .trim()
+        .toLowerCase();
+
+      const rawDescription = [
+        item.description || "",
+        item.reference || ""
+      ].join(" ").trim();
 
       let description = "Transaction";
+      let status = "completed";
 
-      if (type === "debit") {
+      if (/reserved/i.test(rawDescription)) {
+        description = "Pending";
+        status = "pending";
+      } else if (type === "debit") {
         description = "Withdrawal";
       } else if (type === "credit") {
         description = "Deposit";
-      } else {
-        const rawDescription = [
-          item.description || "",
-          item.reference || ""
-        ].join(" ").trim();
-
-        description = /reserved/i.test(rawDescription)
-          ? "Pending"
-          : "Transaction";
       }
 
       return {
         date: item.created_at,
-        type,
+        type: type === "debit"
+          ? "Debit"
+          : type === "credit"
+            ? "Credit"
+            : "Transaction",
         description,
-        amount: item.amount
+        amount: item.amount,
+        status,
+        transactionId: item.id || "",
+        paymentDescription: rawDescription && !/SAMPLE-AUD-/i.test(rawDescription)
+          ? rawDescription
+          : ""
       };
     });
 
     // BANK TRANSFER STATUS
 
     const transferRows = (transferResult.data || []).map((item) => {
-      const status = String(item.status || "pending")
+      const rawStatus = String(item.status || "pending")
         .trim()
         .toLowerCase();
 
-      let displayStatus = status.charAt(0).toUpperCase() + status.slice(1);
+      let status = "pending";
 
-      if (status === "approved") {
-        displayStatus = "Completed";
-      }
-
-      if (status === "reserved") {
-        displayStatus = "Pending";
+      if (["approved", "completed", "success", "successful"].includes(rawStatus)) {
+        status = "completed";
+      } else if (["rejected", "failed", "cancelled", "canceled"].includes(rawStatus)) {
+        status = "rejected";
       }
 
       return {
         date: item.created_at,
         type: "Bank transfer",
-        description: displayStatus,
-        amount: item.amount
+        description: status === "completed"
+          ? "Completed"
+          : status === "rejected"
+            ? "Rejected"
+            : "Pending",
+        amount: item.amount,
+        status,
+        transactionId: item.id,
+        recipientName: item.recipient_name,
+        recipientCountry: item.recipient_country,
+        bankName: item.bank_name,
+        bankCountry: item.bank_country,
+        accountNumber: item.account_number,
+        iban: item.iban,
+        swiftBic: item.swift_bic,
+        paymentDescription: item.payment_description,
+        recipientReference: item.recipient_reference
       };
     });
 
-    const allRows = [...transactionRows, ...transferRows]
+    customerHistoryRows = [...transactionRows, ...transferRows]
       .sort((a, b) => new Date(b.date) - new Date(a.date))
       .slice(0, 50);
 
-    const html = allRows.length
-      ? allRows.map((item) => `
-          <tr>
+    const html = customerHistoryRows.length
+      ? customerHistoryRows.map((item, index) => `
+          <tr class="history-clickable-row"
+              data-history-index="${index}"
+              tabindex="0"
+              role="button"
+              aria-label="Open ${escapeHtml(item.type)} receipt">
+
             <td>${escapeHtml(formatDate(item.date))}</td>
             <td>${escapeHtml(item.type)}</td>
             <td>${escapeHtml(item.description)}</td>
             <td>${escapeHtml(formatAmount(item.amount))}</td>
+
           </tr>
         `).join("")
       : `<tr><td colspan="4">No transactions yet.</td></tr>`;
@@ -371,10 +794,17 @@ async function loadTransactions() {
     if ($("full-transaction-list")) {
       $("full-transaction-list").innerHTML = html;
     }
+
   } catch (error) {
     console.error("Transaction history error:", error);
+
     body.innerHTML =
       `<tr><td colspan="4">Could not load transaction history.</td></tr>`;
+
+    if ($("full-transaction-list")) {
+      $("full-transaction-list").innerHTML =
+        `<tr><td colspan="4">Could not load transaction history.</td></tr>`;
+    }
   }
 }
 
@@ -382,6 +812,7 @@ async function loadTransactions() {
 
 async function loadRequests() {
   const body = $("request-list");
+
   if (!body || !currentUser) return;
 
   if (!isApprovedCustomer()) {
@@ -446,7 +877,11 @@ async function loadRequests() {
         <td>${escapeHtml(formatDate(request.created_at))}</td>
         <td>${escapeHtml(request.requestType)}</td>
         <td>${escapeHtml(formatAmount(request.amount))}</td>
-        <td><span class="status ${statusClass}">${escapeHtml(displayStatus)}</span></td>
+        <td>
+          <span class="status ${statusClass}">
+            ${escapeHtml(displayStatus)}
+          </span>
+        </td>
       </tr>
     `;
   }).join("");
@@ -458,6 +893,7 @@ async function refreshDashboard() {
   if (!currentUser) return;
 
   const button = $("refresh-balance");
+
   if (button) {
     button.disabled = true;
     button.textContent = "Refreshing...";
@@ -471,6 +907,7 @@ async function refreshDashboard() {
       loadTransactions(),
       loadRequests()
     ]);
+
   } catch (error) {
     console.error(error);
 
@@ -480,6 +917,7 @@ async function refreshDashboard() {
       $("balance-updated").textContent =
         "Could not refresh account details. Please try again.";
     }
+
   } finally {
     if (button) {
       button.disabled = false;
@@ -512,11 +950,16 @@ async function submitDeposit(event) {
   const reference = $("deposit-reference").value.trim();
 
   if (!Number.isFinite(amount) || amount <= 0 || !reference) {
-    showMessage("deposit-message", "Enter a valid amount and payment reference.", true);
+    showMessage(
+      "deposit-message",
+      "Enter a valid amount and payment reference.",
+      true
+    );
     return;
   }
 
   const button = event.submitter;
+
   if (button) button.disabled = true;
 
   try {
@@ -539,9 +982,16 @@ async function submitDeposit(event) {
     );
 
     await loadRequests();
+
   } catch (error) {
     console.error(error);
-    showMessage("deposit-message", error.message || "Could not submit your deposit request.", true);
+
+    showMessage(
+      "deposit-message",
+      error.message || "Could not submit your deposit request.",
+      true
+    );
+
   } finally {
     if (button) button.disabled = false;
   }
@@ -580,8 +1030,13 @@ function setupWithdrawalType() {
       ].includes(input.id);
     });
 
-    if ($("withdrawal-int-account")) $("withdrawal-int-account").required = false;
-    if ($("withdrawal-int-iban")) $("withdrawal-int-iban").required = false;
+    if ($("withdrawal-int-account")) {
+      $("withdrawal-int-account").required = false;
+    }
+
+    if ($("withdrawal-int-iban")) {
+      $("withdrawal-int-iban").required = false;
+    }
   }
 
   typeSelect.addEventListener("change", updateWithdrawalFields);
@@ -600,12 +1055,20 @@ async function submitWithdrawal(event) {
   const withdrawalType = $("withdrawal-type").value;
 
   if (!Number.isFinite(amount) || amount <= 0) {
-    showMessage("withdrawal-message", "Enter a valid withdrawal amount.", true);
+    showMessage(
+      "withdrawal-message",
+      "Enter a valid withdrawal amount.",
+      true
+    );
     return;
   }
 
   if (!["local", "international"].includes(withdrawalType)) {
-    showMessage("withdrawal-message", "Please choose Local Bank or International Bank.", true);
+    showMessage(
+      "withdrawal-message",
+      "Please choose Local Bank or International Bank.",
+      true
+    );
     return;
   }
 
@@ -619,7 +1082,11 @@ async function submitWithdrawal(event) {
     const localCode = $("withdrawal-local-code").value.trim();
 
     if (!country || !bank || !holder || !account) {
-      showMessage("withdrawal-message", "Please complete the required local bank details.", true);
+      showMessage(
+        "withdrawal-message",
+        "Please complete the required local bank details.",
+        true
+      );
       return;
     }
 
@@ -643,12 +1110,20 @@ async function submitWithdrawal(event) {
     const address = $("withdrawal-int-address").value.trim();
 
     if (!country || !bank || !holder || !swift) {
-      showMessage("withdrawal-message", "Please complete the required international bank details.", true);
+      showMessage(
+        "withdrawal-message",
+        "Please complete the required international bank details.",
+        true
+      );
       return;
     }
 
     if (!account && !iban) {
-      showMessage("withdrawal-message", "Enter an account number or IBAN.", true);
+      showMessage(
+        "withdrawal-message",
+        "Enter an account number or IBAN.",
+        true
+      );
       return;
     }
 
@@ -680,17 +1155,33 @@ async function submitWithdrawal(event) {
     });
 
     if (error) throw error;
-    if (!data) throw new Error("The withdrawal request was not confirmed. Please refresh and try again.");
+
+    if (!data) {
+      throw new Error(
+        "The withdrawal request was not confirmed. Please refresh and try again."
+      );
+    }
 
     $("withdrawal-form").reset();
     $("withdrawal-type").dispatchEvent(new Event("change"));
     syncCurrencySelectors();
 
-    showMessage("withdrawal-message", "Your withdrawal request has been submitted");
+    showMessage(
+      "withdrawal-message",
+      "Your withdrawal request has been submitted"
+    );
+
     await refreshDashboard();
+
   } catch (error) {
     console.error("Withdrawal submission:", error);
-    showMessage("withdrawal-message", error.message || "Could not submit your withdrawal request.", true);
+
+    showMessage(
+      "withdrawal-message",
+      error.message || "Could not submit your withdrawal request.",
+      true
+    );
+
   } finally {
     if (button) {
       button.disabled = false;
@@ -713,7 +1204,11 @@ async function submitTransfer(event, transferType) {
   const currency = "USD";
 
   if (!Number.isFinite(amount) || amount <= 0) {
-    showMessage(`${prefix}-transfer-message`, "Enter a valid transfer amount.", true);
+    showMessage(
+      `${prefix}-transfer-message`,
+      "Enter a valid transfer amount.",
+      true
+    );
     return;
   }
 
@@ -733,8 +1228,11 @@ async function submitTransfer(event, transferType) {
     accountNumber = $("local-account-number")?.value.trim() || "";
     recipientCountry = $("local-country")?.value.trim() || "";
     bankCountry = recipientCountry;
+
     const localBankCode = $("local-bank-code")?.value.trim() || "";
-    paymentDescription = $("local-description")?.value.trim() || "";
+
+    paymentDescription =
+      $("local-description")?.value.trim() || "";
 
     if (!recipientName || !bankName || !accountNumber || !recipientCountry) {
       showMessage(
@@ -748,6 +1246,7 @@ async function submitTransfer(event, transferType) {
     recipientReference = localBankCode
       ? `Local bank code: ${localBankCode}`
       : "Local bank code not provided";
+
   } else {
     recipientName = $("international-recipient-name").value.trim();
     recipientCountry = $("international-recipient-country").value.trim();
@@ -758,8 +1257,14 @@ async function submitTransfer(event, transferType) {
     swiftBic = $("international-swift").value.trim();
     paymentDescription = $("international-description").value.trim();
 
-    if (!recipientName || !recipientCountry || !bankName || !bankCountry ||
-        !swiftBic || (!accountNumber && !iban)) {
+    if (
+      !recipientName ||
+      !recipientCountry ||
+      !bankName ||
+      !bankCountry ||
+      !swiftBic ||
+      (!accountNumber && !iban)
+    ) {
       showMessage(
         "international-transfer-message",
         "Complete the required details, including an account number or IBAN.",
@@ -778,32 +1283,44 @@ async function submitTransfer(event, transferType) {
 
   try {
     const { data: authData, error: authError } = await db.auth.getUser();
+
     if (authError) throw authError;
 
     if (!authData?.user || authData.user.id !== currentUser?.id) {
       throw new Error("Your session has changed. Please sign in again.");
     }
 
-    const { data: transferId, error } = await db.rpc("customer_submit_transfer", {
-      p_recipient_reference: recipientReference,
-      p_amount: amount,
-      p_currency: currency,
-      p_recipient_name: recipientName,
-      p_recipient_country: recipientCountry,
-      p_bank_name: bankName,
-      p_bank_country: bankCountry,
-      p_account_number: accountNumber,
-      p_iban: iban,
-      p_swift_bic: swiftBic,
-      p_payment_description: paymentDescription
-    });
+    const { data: transferId, error } = await db.rpc(
+      "customer_submit_transfer",
+      {
+        p_recipient_reference: recipientReference,
+        p_amount: amount,
+        p_currency: currency,
+        p_recipient_name: recipientName,
+        p_recipient_country: recipientCountry,
+        p_bank_name: bankName,
+        p_bank_country: bankCountry,
+        p_account_number: accountNumber,
+        p_iban: iban,
+        p_swift_bic: swiftBic,
+        p_payment_description: paymentDescription
+      }
+    );
 
     if (error) throw error;
+
     if (!transferId) {
-      throw new Error("The transfer was not confirmed. Please refresh and check your account.");
+      throw new Error(
+        "The transfer was not confirmed. Please refresh and check your account."
+      );
     }
 
-    $(isLocal ? "local-transfer-form" : "international-transfer-form").reset();
+    $(
+      isLocal
+        ? "local-transfer-form"
+        : "international-transfer-form"
+    ).reset();
+
     syncCurrencySelectors();
 
     showMessage(
@@ -816,13 +1333,16 @@ async function submitTransfer(event, transferType) {
       loadRequests(),
       loadTransactions()
     ]);
+
   } catch (error) {
     console.error("TRANSFER SUBMISSION FAILED:", error);
+
     showMessage(
       `${prefix}-transfer-message`,
       error.message || "Could not submit your transfer request.",
       true
     );
+
   } finally {
     if (button) {
       button.disabled = false;
@@ -876,11 +1396,14 @@ async function submitSupport(event) {
       throw new Error("Your message could not be confirmed as saved.");
     }
 
-    const { error: emailError } = await db.functions.invoke("notify-support", {
-      body: {
-        messageId: savedMessage.id
+    const { error: emailError } = await db.functions.invoke(
+      "notify-support",
+      {
+        body: {
+          messageId: savedMessage.id
+        }
       }
-    });
+    );
 
     $("support-form").reset();
 
@@ -892,6 +1415,7 @@ async function submitSupport(event) {
         "Your message was saved, but the email notification could not be sent. Please try again later.",
         true
       );
+
     } else {
       showMessage(
         "support-feedback",
@@ -939,6 +1463,7 @@ async function startPortal(session) {
   activePortalUserId = user.id;
 
   customerProfile = null;
+
   showPendingAccount();
 
   portalLoadPromise = (async () => {
@@ -953,10 +1478,12 @@ async function startPortal(session) {
         loadTransactions(),
         loadRequests()
       ]);
+
     } catch (error) {
       console.error("Could not start customer portal:", error);
 
       showPendingAccount();
+
       activePortalUserId = null;
       currentUser = null;
       customerProfile = null;
@@ -969,6 +1496,7 @@ async function startPortal(session) {
 
       showLogin();
       throw error;
+
     } finally {
       portalLoadPromise = null;
     }
@@ -987,7 +1515,11 @@ async function handleLogin(event) {
   const button = event.submitter;
 
   if (!email || !password) {
-    showMessage("login-message", "Enter your email address and password.", true);
+    showMessage(
+      "login-message",
+      "Enter your email address and password.",
+      true
+    );
     return;
   }
 
@@ -1007,10 +1539,13 @@ async function handleLogin(event) {
     if (error) throw error;
 
     if (!data?.session || !data?.user) {
-      throw new Error("Sign-in did not return a session. Please try again.");
+      throw new Error(
+        "Sign-in did not return a session. Please try again."
+      );
     }
 
     await startPortal(data.session);
+
   } catch (error) {
     console.error("LOGIN ERROR:", error);
 
@@ -1019,6 +1554,7 @@ async function handleLogin(event) {
       error.message || "Login failed. Check your email and password.",
       true
     );
+
   } finally {
     if (button) {
       button.disabled = false;
@@ -1042,9 +1578,13 @@ async function logout() {
   customerAccount = null;
   activePortalUserId = null;
   portalLoadPromise = null;
+  customerHistoryRows = [];
+
+  closeTransactionReceipt();
 
   showPendingAccount();
   showLogin();
+
   $("login-form")?.reset();
 }
 
@@ -1053,6 +1593,7 @@ async function logout() {
 function setupNavigation() {
   $("menu-toggle")?.addEventListener("click", () => {
     const panel = $("menu-panel");
+
     if (!panel) return;
 
     panel.classList.toggle("hidden");
@@ -1078,12 +1619,16 @@ function setupNavigation() {
   $("menu-logout")?.addEventListener("click", logout);
 
   $("back-button")?.addEventListener("click", () => {
-    const visible = document.querySelector(".dashboard-section:not(.hidden)");
+    const visible = document.querySelector(
+      ".dashboard-section:not(.hidden)"
+    );
 
     if (visible && visible.id !== "home-section") {
       navigateTo("home");
+
     } else if (window.history.length > 1) {
       window.history.back();
+
     } else {
       navigateTo("home");
     }
@@ -1143,6 +1688,9 @@ function setupAuthListener() {
         customerAccount = null;
         activePortalUserId = null;
         portalLoadPromise = null;
+        customerHistoryRows = [];
+
+        closeTransactionReceipt();
 
         showPendingAccount();
         showLogin();
@@ -1157,7 +1705,10 @@ function setupAuthListener() {
         ) &&
         session?.user
       ) {
-        if (activePortalUserId !== session.user.id || !currentUser) {
+        if (
+          activePortalUserId !== session.user.id ||
+          !currentUser
+        ) {
           startPortal(session).catch((error) => {
             console.error("Authentication session error:", error);
           });
@@ -1180,10 +1731,12 @@ async function initializePortal() {
 
   showPendingAccount();
   showLogin();
+
   setupAuthListener();
 
   try {
     const { data, error } = await db.auth.getSession();
+
     if (error) throw error;
 
     if (data?.session?.user) {
@@ -1191,6 +1744,7 @@ async function initializePortal() {
     } else {
       showLogin();
     }
+
   } catch (error) {
     console.error("Session check failed:", error);
 
