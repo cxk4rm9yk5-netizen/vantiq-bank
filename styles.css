@@ -782,3 +782,99 @@ button{
     color: #687386 !important;
   }
 }
+
+/* FINAL VANTIQ MOBILE HISTORY WIDTH FIX */
+
+@media screen and (max-width: 600px) {
+
+  .table-container:has(#transaction-list),
+  .table-responsive:has(#transaction-list),
+  .transactions-table-wrapper:has(#transaction-list),
+  .overflow-x-auto:has(#transaction-list),
+  .table-container:has(#full-transaction-list),
+  .table-responsive:has(#full-transaction-list),
+  .transactions-table-wrapper:has(#full-transaction-list),
+  .overflow-x-auto:has(#full-transaction-list) {
+    overflow-x: visible !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  table:has(> tbody#transaction-list),
+  table:has(> tbody#full-transaction-list) {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    table-layout: fixed !important;
+  }
+
+  table:has(> tbody#transaction-list) tr,
+  table:has(> tbody#full-transaction-list) tr {
+    min-width: 0 !important;
+  }
+
+  table:has(> tbody#transaction-list) tbody,
+  table:has(> tbody#full-transaction-list) tbody {
+    display: block !important;
+    width: 100% !important;
+  }
+
+  table:has(> tbody#transaction-list) tr[data-history-index],
+  table:has(> tbody#full-transaction-list) tr[data-history-index] {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    padding: 12px !important;
+    margin: 0 0 10px !important;
+    gap: 8px !important;
+    box-sizing: border-box !important;
+    border: 1px solid #e6e9ee !important;
+    border-radius: 10px !important;
+    background: #fff !important;
+  }
+
+  table:has(> tbody#transaction-list) tr[data-history-index] td,
+  table:has(> tbody#full-transaction-list) tr[data-history-index] td {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+    font-size: 12px !important;
+  }
+
+  table:has(> tbody#transaction-list) tr[data-history-index] td:nth-child(1),
+  table:has(> tbody#full-transaction-list) tr[data-history-index] td:nth-child(1) {
+    grid-column: 1 / -1 !important;
+    color: #697386 !important;
+    font-size: 10px !important;
+  }
+
+  table:has(> tbody#transaction-list) tr[data-history-index] td:nth-child(2),
+  table:has(> tbody#full-transaction-list) tr[data-history-index] td:nth-child(2) {
+    grid-column: 1 !important;
+    font-weight: 700 !important;
+    color: #17213d !important;
+  }
+
+  table:has(> tbody#transaction-list) tr[data-history-index] td:nth-child(3),
+  table:has(> tbody#full-transaction-list) tr[data-history-index] td:nth-child(3) {
+    grid-column: 2 !important;
+    text-align: right !important;
+    color: #697386 !important;
+  }
+
+  table:has(> tbody#transaction-list) tr[data-history-index] td:nth-child(4),
+  table:has(> tbody#full-transaction-list) tr[data-history-index] td:nth-child(4) {
+    grid-column: 1 / -1 !important;
+    text-align: left !important;
+    font-size: 14px !important;
+    font-weight: 800 !important;
+    color: #17213d !important;
+  }
+}
