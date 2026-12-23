@@ -11,7 +11,7 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     detectSessionInUrl: true
   }
 });
-
+window.vantiqChatClient = db;
 let currentUser = null;
 let customerProfile = null;
 let customerAccount = null;
