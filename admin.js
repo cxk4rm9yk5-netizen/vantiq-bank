@@ -42,6 +42,16 @@ let accountTransactions = [];
 let registrationApplications = [];
 
 // ============================================
+// LIVE CHAT STATE
+// ============================================
+
+let chatConversations = [];
+let selectedChatConversation = null;
+let chatMessages = [];
+let chatRealtimeChannel = null;
+let chatLoading = false;
+
+// ============================================
 // HELPER FUNCTIONS
 // ============================================
 
@@ -136,12 +146,14 @@ async function verifyOwner() {
     const user = data.session?.user;
 
     if (!user) {
+      stopAdminChatRealtime();
       showLogin();
       return false;
     }
 
     if (user.id !== OWNER_USER_ID) {
       await client.auth.signOut();
+      stopAdminChatRealtime();
       showLogin();
       showLoginMessage("Access denied.");
       return false;
@@ -154,6 +166,7 @@ async function verifyOwner() {
 
     if (isAdmin !== true) {
       await client.auth.signOut();
+      stopAdminChatRealtime();
       showLogin();
       showLoginMessage("Administrator permission denied.");
       return false;
@@ -161,6 +174,7 @@ async function verifyOwner() {
 
     showDashboard(user);
     await loadDashboard();
+    await initializeAdminChat();
 
     return true;
 
@@ -220,6 +234,8 @@ logoutButton.addEventListener("click", async () => {
   logoutButton.disabled = true;
 
   try {
+    stopAdminChatRealtime();
+
     const { error } = await client.auth.signOut();
 
     if (error) throw error;
@@ -263,6 +279,10 @@ document.querySelectorAll(".nav-button").forEach(button => {
 
     document.getElementById("page-title").textContent =
       button.textContent.trim();
+
+    if (section === "chat") {
+      loadChatConversations();
+    }
   });
 });
 
@@ -840,6 +860,653 @@ async function loadDashboard() {
   } finally {
     loadingDashboard = false;
   }
+}
+
+// ============================================
+// LIVE CHAT - INITIALIZATION
+// ============================================
+
+async function initializeAdminChat() {
+  const chatPage = document.getElementById("chat");
+
+  if (!chatPage) {
+    console.warn(
+      "Live Chat HTML section was not found. Check admin.html."
+    );
+    return;
+  }
+
+  const requiredIds = [
+    "chat-conversation-list",
+    "chat-selected-customer",
+    "chat-selected-email",
+    "chat-selected-status",
+    "chat-thread",
+    "chat-reply-input",
+    "chat-close-button",
+    "chat-send-button",
+    "chat-admin-message"
+  ];
+
+  const missingIds = requiredIds.filter(
+    id => !document.getElementById(id)
+  );
+
+  if (missingIds.length) {
+    console.error(
+      "Live Chat is missing these HTML elements:",
+      missingIds
+    );
+    return;
+  }
+
+  attachAdminChatEvents();
+  subscribeToAdminChatRealtime();
+
+  await loadChatConversations();
+}
+
+// ============================================
+// LIVE CHAT - REALTIME
+// ============================================
+
+function stopAdminChatRealtime() {
+  if (chatRealtimeChannel) {
+    client.removeChannel(chatRealtimeChannel);
+    chatRealtimeChannel = null;
+  }
+}
+
+function subscribeToAdminChatRealtime() {
+  stopAdminChatRealtime();
+
+  chatRealtimeChannel = client
+    .channel("vantiq-admin-live-chat")
+    .on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "chat_conversations"
+      },
+      async () => {
+        await loadChatConversations();
+
+        if (selectedChatConversation) {
+          const stillExists = chatConversations.some(
+            row => row.id === selectedChatConversation
+          );
+
+          if (stillExists) {
+            await loadChatMessages(selectedChatConversation);
+          } else {
+            clearSelectedChat();
+          }
+        }
+      }
+    )
+    .on(
+      "postgres_changes",
+      {
+        event: "INSERT",
+        schema: "public",
+        table: "chat_messages"
+      },
+      async payload => {
+        await loadChatConversations();
+
+        const newMessage = payload.new;
+
+        if (
+          selectedChatConversation &&
+          newMessage.conversation_id === selectedChatConversation
+        ) {
+          await loadChatMessages(selectedChatConversation);
+        }
+      }
+    )
+    .subscribe(status => {
+      if (status === "CHANNEL_ERROR") {
+        console.error("Live Chat realtime connection failed.");
+        setChatAdminMessage(
+          "Live updates are unavailable. Refresh the page to reconnect."
+        );
+      }
+    });
+}
+
+// ============================================
+// LIVE CHAT - MESSAGE AREA HELPERS
+// ============================================
+
+function setChatAdminMessage(message) {
+  const element = document.getElementById("chat-admin-message");
+
+  if (element) {
+    element.textContent = message || "";
+  }
+}
+
+function clearSelectedChat() {
+  selectedChatConversation = null;
+  chatMessages = [];
+
+  const customer = document.getElementById(
+    "chat-selected-customer"
+  );
+
+  const email = document.getElementById(
+    "chat-selected-email"
+  );
+
+  const status = document.getElementById(
+    "chat-selected-status"
+  );
+
+  const thread = document.getElementById("chat-thread");
+  const reply = document.getElementById("chat-reply-input");
+  const send = document.getElementById("chat-send-button");
+  const close = document.getElementById("chat-close-button");
+
+  if (customer) customer.textContent = "Select a conversation";
+  if (email) email.textContent = "";
+  if (status) status.textContent = "No conversation selected";
+
+  if (thread) {
+    thread.innerHTML =
+      "<p>Select a conversation to view messages.</p>";
+  }
+
+  if (reply) {
+    reply.value = "";
+    reply.disabled = true;
+  }
+
+  if (send) send.disabled = true;
+  if (close) close.disabled = true;
+}
+
+function renderChatConversations() {
+  const container = document.getElementById(
+    "chat-conversation-list"
+  );
+
+  if (!container) return;
+
+  if (!chatConversations.length) {
+    container.innerHTML =
+      "<p>No live chat conversations yet.</p>";
+    return;
+  }
+
+  container.innerHTML = chatConversations.map(conversation => {
+    const isSelected =
+      conversation.id === selectedChatConversation;
+
+    const isGuest = !conversation.user_id;
+
+    const displayName = conversation.guest_name ||
+      (isGuest ? "Website visitor" : "Customer");
+
+    const displayEmail = conversation.guest_email ||
+      (isGuest ? "Guest visitor" : "Logged-in customer");
+
+    const status = conversation.status || "open";
+
+    return `
+      <button
+        type="button"
+        class="chat-conversation-item ${isSelected ? "active" : ""}"
+        data-chat-conversation="${escapeHTML(conversation.id)}"
+        style="
+          display:block;
+          width:100%;
+          text-align:left;
+          padding:12px;
+          margin-bottom:8px;
+          border:1px solid #ddd;
+          border-radius:8px;
+          cursor:pointer;
+          background:${isSelected ? "#e8f0ff" : "#fff"};
+          color:#222;
+        "
+      >
+        <strong>${escapeHTML(displayName)}</strong>
+
+        <div style="font-size:13px;margin-top:4px;">
+          ${escapeHTML(displayEmail)}
+        </div>
+
+        <div style="font-size:12px;margin-top:6px;">
+          ${escapeHTML(statusLabel(status))}
+          · ${escapeHTML(formatDate(conversation.updated_at || conversation.created_at))}
+        </div>
+      </button>
+    `;
+  }).join("");
+}
+
+// ============================================
+// LIVE CHAT - LOAD CONVERSATIONS
+// ============================================
+
+async function loadChatConversations() {
+  const container = document.getElementById(
+    "chat-conversation-list"
+  );
+
+  if (!container) return;
+
+  if (chatLoading) return;
+
+  chatLoading = true;
+
+  container.innerHTML = "<p>Loading conversations...</p>";
+
+  try {
+    const { data, error } = await client
+      .from("chat_conversations")
+      .select("*")
+      .order("updated_at", { ascending: false });
+
+    if (error) throw error;
+
+    chatConversations = data || [];
+
+    renderChatConversations();
+
+    if (
+      selectedChatConversation &&
+      !chatConversations.some(
+        row => row.id === selectedChatConversation
+      )
+    ) {
+      clearSelectedChat();
+    }
+
+  } catch (error) {
+    console.error("Loading chat conversations:", error);
+
+    container.innerHTML =
+      `<p>Could not load conversations: ${escapeHTML(error.message)}</p>`;
+
+  } finally {
+    chatLoading = false;
+  }
+}
+
+// ============================================
+// LIVE CHAT - SELECT CONVERSATION
+// ============================================
+
+async function selectChatConversation(conversationId) {
+  const conversation = chatConversations.find(
+    row => row.id === conversationId
+  );
+
+  if (!conversation) {
+    setChatAdminMessage("Conversation could not be found.");
+    return;
+  }
+
+  selectedChatConversation = conversationId;
+
+  const customer = document.getElementById(
+    "chat-selected-customer"
+  );
+
+  const email = document.getElementById(
+    "chat-selected-email"
+  );
+
+  const status = document.getElementById(
+    "chat-selected-status"
+  );
+
+  const reply = document.getElementById("chat-reply-input");
+  const send = document.getElementById("chat-send-button");
+  const close = document.getElementById("chat-close-button");
+
+  if (customer) {
+    customer.textContent =
+      conversation.guest_name ||
+      (conversation.user_id ? customerName(conversation.user_id) : "Website visitor");
+  }
+
+  if (email) {
+    email.textContent =
+      conversation.guest_email || "Logged-in customer";
+  }
+
+  if (status) {
+    status.textContent =
+      "Status: " + statusLabel(conversation.status);
+  }
+
+  const isOpen = conversation.status === "open";
+
+  if (reply) reply.disabled = !isOpen;
+  if (send) send.disabled = !isOpen;
+  if (close) close.disabled = !isOpen;
+
+  renderChatConversations();
+
+  setChatAdminMessage("");
+
+  await loadChatMessages(conversationId);
+}
+
+// ============================================
+// LIVE CHAT - LOAD MESSAGES
+// ============================================
+
+async function loadChatMessages(conversationId) {
+  const thread = document.getElementById("chat-thread");
+
+  if (!thread) return;
+
+  thread.innerHTML = "<p>Loading messages...</p>";
+
+  try {
+    const { data, error } = await client
+      .from("chat_messages")
+      .select("*")
+      .eq("conversation_id", conversationId)
+      .order("created_at", { ascending: true });
+
+    if (error) throw error;
+
+    if (selectedChatConversation !== conversationId) {
+      return;
+    }
+
+    chatMessages = data || [];
+
+    renderChatMessages();
+
+  } catch (error) {
+    console.error("Loading chat messages:", error);
+
+    thread.innerHTML =
+      `<p>Could not load messages: ${escapeHTML(error.message)}</p>`;
+  }
+}
+
+// ============================================
+// LIVE CHAT - RENDER MESSAGES
+// ============================================
+
+function renderChatMessages() {
+  const thread = document.getElementById("chat-thread");
+
+  if (!thread) return;
+
+  if (!chatMessages.length) {
+    thread.innerHTML =
+      "<p>No messages in this conversation yet.</p>";
+    return;
+  }
+
+  thread.innerHTML = chatMessages.map(message => {
+    const isAdmin = message.sender_role === "admin";
+
+    return `
+      <div
+        class="chat-message ${isAdmin ? "admin-message" : "customer-message"}"
+        style="
+          max-width:80%;
+          width:fit-content;
+          margin:${isAdmin ? "10px 0 10px auto" : "10px auto 10px 0"};
+          padding:10px 14px;
+          border-radius:12px;
+          background:${isAdmin ? "#dceaff" : "#f0f0f0"};
+          color:#222;
+          overflow-wrap:anywhere;
+        "
+      >
+        <strong>
+          ${isAdmin ? "VANTIQ Support" : "Customer"}
+        </strong>
+
+        <div style="margin-top:6px;white-space:pre-wrap;">${escapeHTML(message.message)}</div>
+
+        <small style="display:block;margin-top:7px;opacity:.7;">
+          ${escapeHTML(formatDate(message.created_at))}
+        </small>
+      </div>
+    `;
+  }).join("");
+
+  thread.scrollTop = thread.scrollHeight;
+}
+
+// ============================================
+// LIVE CHAT - SEND ADMIN REPLY
+// ============================================
+
+async function sendAdminChatReply() {
+  if (!selectedChatConversation) {
+    setChatAdminMessage("Select a conversation first.");
+    return;
+  }
+
+  const conversation = chatConversations.find(
+    row => row.id === selectedChatConversation
+  );
+
+  if (!conversation) {
+    setChatAdminMessage("Conversation could not be found.");
+    return;
+  }
+
+  if (conversation.status !== "open") {
+    setChatAdminMessage(
+      "This conversation is closed. It cannot receive new replies."
+    );
+    return;
+  }
+
+  const input = document.getElementById("chat-reply-input");
+  const sendButton = document.getElementById("chat-send-button");
+
+  const message = input.value.trim();
+
+  if (!message) {
+    setChatAdminMessage("Type a message before sending.");
+    return;
+  }
+
+  if (message.length > 5000) {
+    setChatAdminMessage(
+      "Your message is too long. Please keep it under 5,000 characters."
+    );
+    return;
+  }
+
+  sendButton.disabled = true;
+  input.disabled = true;
+
+  setChatAdminMessage("Sending reply...");
+
+  try {
+    const { data: sessionData, error: sessionError } =
+      await client.auth.getSession();
+
+    if (sessionError) throw sessionError;
+
+    const adminUser = sessionData.session?.user;
+
+    if (!adminUser || adminUser.id !== OWNER_USER_ID) {
+      throw new Error("Administrator session could not be verified.");
+    }
+
+    const { error } = await client
+      .from("chat_messages")
+      .insert({
+        conversation_id: selectedChatConversation,
+        sender_id: adminUser.id,
+        sender_role: "admin",
+        message
+      });
+
+    if (error) throw error;
+
+    input.value = "";
+
+    setChatAdminMessage("Reply sent.");
+
+    await loadChatMessages(selectedChatConversation);
+    await loadChatConversations();
+
+  } catch (error) {
+    console.error("Sending chat reply:", error);
+
+    setChatAdminMessage(
+      "Could not send reply: " + error.message
+    );
+
+  } finally {
+    const currentConversation = chatConversations.find(
+      row => row.id === selectedChatConversation
+    );
+
+    const stillOpen =
+      currentConversation?.status === "open";
+
+    input.disabled = !stillOpen;
+    sendButton.disabled = !stillOpen;
+  }
+}
+
+// ============================================
+// LIVE CHAT - CLOSE CONVERSATION
+// ============================================
+
+async function closeChatConversation() {
+  if (!selectedChatConversation) {
+    setChatAdminMessage("Select a conversation first.");
+    return;
+  }
+
+  const conversation = chatConversations.find(
+    row => row.id === selectedChatConversation
+  );
+
+  if (!conversation || conversation.status !== "open") {
+    setChatAdminMessage("This conversation is already closed.");
+    return;
+  }
+
+  const confirmed = confirm(
+    "Close this conversation? The customer will no longer be able to send messages in this conversation."
+  );
+
+  if (!confirmed) return;
+
+  const closeButton = document.getElementById(
+    "chat-close-button"
+  );
+
+  closeButton.disabled = true;
+
+  setChatAdminMessage("Closing conversation...");
+
+  try {
+    const { error } = await client
+      .from("chat_conversations")
+      .update({
+        status: "closed",
+        updated_at: new Date().toISOString()
+      })
+      .eq("id", selectedChatConversation)
+      .eq("status", "open");
+
+    if (error) throw error;
+
+    setChatAdminMessage("Conversation closed.");
+
+    await loadChatConversations();
+
+    await selectChatConversation(selectedChatConversation);
+
+  } catch (error) {
+    console.error("Closing chat conversation:", error);
+
+    setChatAdminMessage(
+      "Could not close conversation: " + error.message
+    );
+
+    closeButton.disabled = false;
+  }
+}
+
+// ============================================
+// LIVE CHAT - EVENT LISTENERS
+// ============================================
+
+function attachAdminChatEvents() {
+  const list = document.getElementById(
+    "chat-conversation-list"
+  );
+
+  const sendButton = document.getElementById(
+    "chat-send-button"
+  );
+
+  const closeButton = document.getElementById(
+    "chat-close-button"
+  );
+
+  const replyInput = document.getElementById(
+    "chat-reply-input"
+  );
+
+  if (list && !list.dataset.chatEventsAttached) {
+    list.dataset.chatEventsAttached = "true";
+
+    list.addEventListener("click", async event => {
+      const button = event.target.closest(
+        "[data-chat-conversation]"
+      );
+
+      if (!button) return;
+
+      await selectChatConversation(
+        button.dataset.chatConversation
+      );
+    });
+  }
+
+  if (sendButton && !sendButton.dataset.chatEventsAttached) {
+    sendButton.dataset.chatEventsAttached = "true";
+
+    sendButton.addEventListener("click", sendAdminChatReply);
+  }
+
+  if (closeButton && !closeButton.dataset.chatEventsAttached) {
+    closeButton.dataset.chatEventsAttached = "true";
+
+    closeButton.addEventListener("click", closeChatConversation);
+  }
+
+  if (replyInput && !replyInput.dataset.chatEventsAttached) {
+    replyInput.dataset.chatEventsAttached = "true";
+
+    replyInput.addEventListener("keydown", event => {
+      if (
+        event.key === "Enter" &&
+        !event.shiftKey
+      ) {
+        event.preventDefault();
+
+        if (!sendButton.disabled) {
+          sendAdminChatReply();
+        }
+      }
+    });
+  }
+
+  clearSelectedChat();
 }
 
 // ============================================
