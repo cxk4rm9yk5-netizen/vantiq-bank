@@ -330,8 +330,19 @@
     .status.completed, .status.approved { background: #e5f7ee; color: #147348; }
     .status.rejected { background: #ffebeb; color: #b32d38; }
 
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; min-width: 580px; }
+    /* Table defaults for desktop and other tables */
+    .table-wrap {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 580px;
+    }
 
     th, td {
       text-align: left;
@@ -521,6 +532,91 @@
       .section { padding: 18px; }
       .receipt-body { padding: 17px; }
       .receipt-amount { font-size: 27px; }
+    }
+
+    /* Mobile transaction history cards */
+    @media (max-width: 600px) {
+      .table-wrap:has(#transaction-list),
+      .table-wrap:has(#full-transaction-list) {
+        overflow-x: visible !important;
+      }
+
+      table:has(> tbody#transaction-list),
+      table:has(> tbody#full-transaction-list) {
+        display: block !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        table-layout: fixed !important;
+      }
+
+      table:has(> tbody#transaction-list) thead,
+      table:has(> tbody#full-transaction-list) thead {
+        display: none !important;
+      }
+
+      #transaction-list,
+      #full-transaction-list {
+        display: block !important;
+        width: 100% !important;
+        min-width: 0 !important;
+      }
+
+      #transaction-list tr[data-transaction],
+      #full-transaction-list tr[data-transaction],
+      #transaction-list tr[data-history-index],
+      #full-transaction-list tr[data-history-index] {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) auto !important;
+        gap: 8px 12px !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        padding: 13px !important;
+        margin-bottom: 10px !important;
+        border: 1px solid var(--border) !important;
+        border-radius: 11px !important;
+        background: white !important;
+        box-sizing: border-box !important;
+        white-space: normal !important;
+      }
+
+      #transaction-list tr[data-transaction] td,
+      #full-transaction-list tr[data-transaction] td,
+      #transaction-list tr[data-history-index] td,
+      #full-transaction-list tr[data-history-index] td {
+        display: block !important;
+        width: auto !important;
+        min-width: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        white-space: normal !important;
+        overflow-wrap: anywhere !important;
+        font-size: 12px !important;
+      }
+
+      #transaction-list td:first-child,
+      #full-transaction-list td:first-child {
+        grid-column: 1 / -1;
+        color: var(--muted);
+      }
+
+      #transaction-list td:nth-child(2),
+      #full-transaction-list td:nth-child(2) {
+        font-weight: 700;
+      }
+
+      #transaction-list td:nth-child(3),
+      #full-transaction-list td:nth-child(3) {
+        text-align: right;
+      }
+
+      #transaction-list td:nth-child(4),
+      #full-transaction-list td:nth-child(4) {
+        grid-column: 1 / -1;
+        font-size: 15px !important;
+        font-weight: 800;
+        color: var(--navy);
+      }
     }
   </style>
 </head>
