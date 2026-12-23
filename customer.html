@@ -347,7 +347,6 @@
     .profile-item small { color: var(--muted); display: block; margin-bottom: 5px; }
     .profile-item strong { overflow-wrap: anywhere; }
 
-    /* Clickable transaction rows */
     #transaction-list tr[data-transaction],
     #full-transaction-list tr[data-transaction] {
       cursor: pointer;
@@ -365,7 +364,6 @@
       outline-offset: -2px;
     }
 
-    /* Transaction receipt */
     .receipt-overlay {
       position: fixed;
       inset: 0;
@@ -1065,7 +1063,6 @@
         updateWithdrawalFields();
       }
 
-      /* Receipt helpers */
       const receipt = document.getElementById("transaction-receipt");
 
       function receiptValue(value) {
@@ -1175,20 +1172,10 @@
         }
       });
 
-      /*
-        customer.js can open a receipt by dispatching:
-        document.dispatchEvent(new CustomEvent("vantiq:show-receipt", {
-          detail: transactionObject
-        }));
-      */
       document.addEventListener("vantiq:show-receipt", function (event) {
         openReceipt(event.detail);
       });
 
-      /*
-        Also support transaction rows that customer.js marks with
-        data-transaction and stores their receipt data in data-receipt.
-      */
       document.addEventListener("click", function (event) {
         const row = event.target.closest(
           "#transaction-list tr[data-transaction], #full-transaction-list tr[data-transaction]"
@@ -1300,6 +1287,9 @@
       .receipt-actions { display: none !important; }
     }
   </style>
+
+  <!-- VANTIQ Live Chat: reuses the Supabase client from customer.js -->
+  <script src="chat.js"></script>
 
 </body>
 </html>
