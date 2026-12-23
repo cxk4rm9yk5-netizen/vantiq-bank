@@ -691,3 +691,94 @@ button{
   .hero{min-height:auto;padding-top:30px;padding-bottom:30px}
   .hero-art{height:220px}
 }
+
+/* VANTIQ BANK - MOBILE TRANSACTION HISTORY FIX */
+
+@media (max-width: 600px) {
+
+  table:has(#transaction-list),
+  table:has(#full-transaction-list) {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+  }
+
+  table:has(#transaction-list) thead,
+  table:has(#full-transaction-list) thead {
+    display: none !important;
+  }
+
+  table:has(#transaction-list) tbody,
+  table:has(#full-transaction-list) tbody {
+    display: block !important;
+    width: 100% !important;
+  }
+
+  table:has(#transaction-list) tr[data-history-index],
+  table:has(#full-transaction-list) tr[data-history-index] {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    gap: 7px 10px !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 12px !important;
+    margin-bottom: 9px !important;
+    border: 1px solid #e3e8ef !important;
+    border-radius: 10px !important;
+    background: #ffffff !important;
+    white-space: normal !important;
+  }
+
+  table:has(#transaction-list) tr[data-history-index] td,
+  table:has(#full-transaction-list) tr[data-history-index] td {
+    display: block !important;
+    width: auto !important;
+    min-width: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    font-size: 12px !important;
+  }
+
+  /* Date */
+  table:has(#transaction-list) tr[data-history-index] td:nth-child(1),
+  table:has(#full-transaction-list) tr[data-history-index] td:nth-child(1) {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    color: #687386 !important;
+    font-size: 10px !important;
+  }
+
+  /* Amount */
+  table:has(#transaction-list) tr[data-history-index] td:nth-child(4),
+  table:has(#full-transaction-list) tr[data-history-index] td:nth-child(4) {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    text-align: right !important;
+    font-weight: 700 !important;
+    font-size: 12px !important;
+    color: #17213d !important;
+  }
+
+  /* Transaction type */
+  table:has(#transaction-list) tr[data-history-index] td:nth-child(2),
+  table:has(#full-transaction-list) tr[data-history-index] td:nth-child(2) {
+    grid-column: 1 !important;
+    grid-row: 2 !important;
+    font-weight: 700 !important;
+    color: #17213d !important;
+  }
+
+  /* Description */
+  table:has(#transaction-list) tr[data-history-index] td:nth-child(3),
+  table:has(#full-transaction-list) tr[data-history-index] td:nth-child(3) {
+    grid-column: 2 !important;
+    grid-row: 2 !important;
+    text-align: right !important;
+    color: #687386 !important;
+  }
+}
